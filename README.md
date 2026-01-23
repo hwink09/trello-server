@@ -27,6 +27,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 ## ✨ Features
 
 ### User Management
+
 - ✅ User registration with email verification
 - ✅ Secure authentication with JWT (Access & Refresh Tokens)
 - ✅ HTTP-only cookie-based token storage
@@ -34,6 +35,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 - ✅ Password encryption using bcryptjs
 
 ### Board Management
+
 - ✅ Create public/private boards
 - ✅ Multi-user boards with owner and member roles
 - ✅ Board listing with pagination and search
@@ -41,6 +43,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 - ✅ Board invitation system
 
 ### Column & Card Operations
+
 - ✅ Create, update, and delete columns
 - ✅ Create, update, and delete cards
 - ✅ Move cards between columns
@@ -48,11 +51,13 @@ A robust and scalable RESTful API for a Trello-like task management application,
 - ✅ Card member management
 
 ### Real-time Collaboration
+
 - ✅ Socket.IO integration for live updates
 - ✅ Real-time board invitation notifications
 - ✅ Instant collaboration across multiple users
 
 ### Additional Features
+
 - ✅ Email notifications via Nodemailer (Gmail SMTP)
 - ✅ Image storage with Cloudinary
 - ✅ CORS configuration for secure cross-origin requests
@@ -65,35 +70,43 @@ A robust and scalable RESTful API for a Trello-like task management application,
 ## 🛠 Tech Stack
 
 ### Backend Framework
+
 - **Node.js** (>=18.x) - JavaScript runtime
 - **Express.js** (4.18.2) - Web application framework
 
 ### Database
+
 - **MongoDB** (6.0.0) - NoSQL database
 - **MongoDB Atlas** - Cloud database hosting
 
 ### Authentication & Security
+
 - **jsonwebtoken** (9.0.2) - JWT token generation and verification
 - **bcryptjs** (2.4.3) - Password hashing
 - **cookie-parser** (1.4.7) - Cookie parsing middleware
 
 ### File Upload & Storage
+
 - **Multer** (2.0.2) - Multipart form data handling
 - **Cloudinary** (2.7.0) - Cloud-based image storage
 - **Streamifier** (0.1.1) - Buffer to stream conversion
 
 ### Real-time Communication
+
 - **Socket.IO** (4.8.1) - Bidirectional event-based communication
 
 ### Validation & Utilities
+
 - **Joi** (17.13.3) - Schema validation
 - **Lodash** (4.17.21) - Utility functions
 - **uuid** (9.0.1) - Unique identifier generation
 
 ### Email Service
+
 - **Nodemailer** (6.9.16) - Email sending via SMTP (Gmail)
 
 ### Developer Tools
+
 - **Babel** - ES6+ transpilation
 - **ESLint** - Code linting
 - **Nodemon** - Development auto-restart
@@ -217,17 +230,17 @@ CLOUDINARY_API_SECRET=your-cloudinary-api-secret
 
 ### Environment Variable Descriptions
 
-|           Variable                |              Description               |
-|-----------------------------------|----------------------------------------|
-| `MONGODB_URI`                     | MongoDB connection string              |
-| `DATABASE_NAME`                   | Name of your MongoDB database          |
-| `ACCESS_TOKEN_SECRET_SIGNATURE`   | Secret key for signing access tokens   |
-| `REFRESH_TOKEN_SECRET_SIGNATURE`  | Secret key for signing refresh tokens  |
-| `EMAIL_USER`                      | Gmail address for sending emails       |
-| `EMAIL_APP_PASSWORD`              | Gmail app-specific password            |
-| `CLOUDINARY_CLOUD_NAME`           | Your Cloudinary cloud name             |
-| `CLOUDINARY_API_KEY`              | Your Cloudinary API key                |
-| `CLOUDINARY_API_SECRET`           | Your Cloudinary API secret             |
+| Variable                         | Description                           |
+| -------------------------------- | ------------------------------------- |
+| `MONGODB_URI`                    | MongoDB connection string             |
+| `DATABASE_NAME`                  | Name of your MongoDB database         |
+| `ACCESS_TOKEN_SECRET_SIGNATURE`  | Secret key for signing access tokens  |
+| `REFRESH_TOKEN_SECRET_SIGNATURE` | Secret key for signing refresh tokens |
+| `EMAIL_USER`                     | Gmail address for sending emails      |
+| `EMAIL_APP_PASSWORD`             | Gmail app-specific password           |
+| `CLOUDINARY_CLOUD_NAME`          | Your Cloudinary cloud name            |
+| `CLOUDINARY_API_KEY`             | Your Cloudinary API key               |
+| `CLOUDINARY_API_SECRET`          | Your Cloudinary API secret            |
 
 ---
 
@@ -238,24 +251,26 @@ The application uses Socket.IO for real-time collaboration features.
 ### Client-to-Server Events
 
 #### Invite User to Board
+
 ```javascript
-socket.emit('FE_USER_INVITED_TO_BOARD', {
+socket.emit("FE_USER_INVITED_TO_BOARD", {
   invitation: {
-    inviteeEmail: 'user@example.com',
-    boardId: 'board-id',
+    inviteeEmail: "user@example.com",
+    boardId: "board-id",
     // ... other invitation data
-  }
-})
+  },
+});
 ```
 
 ### Server-to-Client Events
 
 #### User Invited Notification
+
 ```javascript
-socket.on('BE_USER_INVITED_TO_BOARD', (invitation) => {
+socket.on("BE_USER_INVITED_TO_BOARD", (invitation) => {
   // Handle real-time invitation notification
-  console.log('New invitation received:', invitation)
-})
+  console.log("New invitation received:", invitation);
+});
 ```
 
 ---
@@ -268,13 +283,16 @@ This API uses a dual-token authentication system:
 2. **Refresh Token**: Long-lived token (14 days) for obtaining new access tokens
 
 Both tokens are stored as HTTP-only cookies with the following settings:
+
 - `httpOnly: true` - Prevents JavaScript access
 - `secure: true` - HTTPS only
 - `sameSite: 'none'` - Cross-site request support
 - `maxAge: 14 days` - Cookie expiration
 
 ### Authorization Header
+
 For protected routes, include the access token in cookies (automatically sent by browser) or use:
+
 ```
 Cookie: accessToken=your-token-here
 ```
@@ -284,18 +302,21 @@ Cookie: accessToken=your-token-here
 ## 📤 File Upload
 
 The API supports file uploads for:
+
 - **User Avatars**: Uploaded via `/users/update`
 - **Card Covers**: Uploaded via `/cards/:id`
 
 ### Upload Specifications
+
 - **Storage**: Cloudinary cloud storage
 - **Middleware**: Multer for multipart/form-data handling
 - **Supported Formats**: Images (JPEG, PNG, GIF, etc.)
-- **Field Names**: 
+- **Field Names**:
   - `avatar` for user profile pictures
   - `cardCover` for card cover images
 
 ### Example Upload Request
+
 ```bash
 curl -X PUT http://localhost:8017/v1/users/update \
   -H "Cookie: accessToken=your-token" \
@@ -325,6 +346,7 @@ Contributions are welcome! Please follow these steps:
 5. **Open a Pull Request**
 
 ### Coding Standards
+
 - Follow the existing code style
 - Use ESLint for code linting
 - Write meaningful commit messages
@@ -358,6 +380,7 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 ## 📞 Support
 
 If you have any questions or need help, please:
+
 - Open an issue on GitHub
 - Contact via YouTube channel
 - Check the documentation above
