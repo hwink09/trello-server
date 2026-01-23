@@ -12,6 +12,8 @@ const createNew = async (req, res, next) => {
   }
 }
 
+// Email verification disabled
+/*
 const verifyAccount = async (req, res, next) => {
   try {
     const result = await userService.verifyAccount(req.body)
@@ -20,6 +22,7 @@ const verifyAccount = async (req, res, next) => {
     next(error)
   }
 }
+*/
 
 const login = async (req, res, next) => {
   try {
@@ -77,7 +80,11 @@ const update = async (req, res, next) => {
   try {
     const userId = req.jwtDecoded._id
     const userAvatarFile = req.file
-    const updatedUser = await userService.update(userId, req.body, userAvatarFile)
+    const updatedUser = await userService.update(
+      userId,
+      req.body,
+      userAvatarFile
+    )
     res.status(StatusCodes.OK).json(updatedUser)
   } catch (error) {
     next(error)
@@ -86,7 +93,7 @@ const update = async (req, res, next) => {
 
 export const userController = {
   createNew,
-  verifyAccount,
+  // verifyAccount, // Email verification disabled
   login,
   logout,
   refreshToken,

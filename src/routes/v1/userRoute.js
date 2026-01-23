@@ -6,9 +6,13 @@ import { multerUploadMiddleware } from '~/middlewares/multerUploadMiddleware'
 
 const Router = express.Router()
 
-Router.route('/register').post(userValidation.createNew, userController.createNew)
+Router.route('/register').post(
+  userValidation.createNew,
+  userController.createNew
+)
 
-Router.route('/verify').put(userValidation.verifyAccount, userController.verifyAccount)
+// Email verification disabled
+// Router.route('/verify').put(userValidation.verifyAccount, userController.verifyAccount)
 
 Router.route('/login').post(userValidation.login, userController.login)
 

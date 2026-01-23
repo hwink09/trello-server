@@ -22,7 +22,8 @@ const USER_COLLECTION_SCHEMA = Joi.object({
     .valid(...Object.values(USER_ROLES))
     .default(USER_ROLES.CLIENT),
 
-  isActive: Joi.boolean().default(true), // Mặc định khi tạo user mới thì active luôn, không cần verify do free không gửi mail smtp được
+  // Accounts are active immediately upon registration (email verification disabled)
+  isActive: Joi.boolean().default(true),
   verifyToken: Joi.string(),
 
   createdAt: Joi.date().timestamp('javascript').default(Date.now),
