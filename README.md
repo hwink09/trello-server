@@ -53,7 +53,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 - ✅ Instant collaboration across multiple users
 
 ### Additional Features
-- ✅ Email notifications via MailerSend
+- ✅ Email notifications via Nodemailer (Gmail SMTP)
 - ✅ Image storage with Cloudinary
 - ✅ CORS configuration for secure cross-origin requests
 - ✅ Centralized error handling
@@ -91,7 +91,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 - **uuid** (9.0.1) - Unique identifier generation
 
 ### Email Service
-- **MailerSend** (2.6.0) - Transactional email service
+- **Nodemailer** (6.9.16) - Email sending via SMTP (Gmail)
 
 ### Developer Tools
 - **Babel** - ES6+ transpilation
@@ -156,7 +156,7 @@ trello-api/
 │   ├── providers/           # External service providers
 │   │   ├── CloudinaryProvider.js
 │   │   ├── JwtProvider.js
-│   │   └── MailerSendProvider.js
+│   │   └── SendMailProvider.js
 │   │
 │   ├── sockets/             # Socket.IO event handlers
 │   │   └── inviteUserToBoardSocket.js
@@ -204,10 +204,10 @@ ACCESS_TOKEN_LIFE=1h
 REFRESH_TOKEN_SECRET_SIGNATURE=your-refresh-token-secret-key-here
 REFRESH_TOKEN_LIFE=14days
 
-# MailerSend
-MAILER_SEND_API_KEY=your-mailersend-api-key
-ADMIN_FROM_EMAIL=noreply@yourdomain.com
-ADMIN_SENDER_NAME=Trello Clone
+# Email Configuration (Gmail)
+EMAIL_USER=your-gmail@gmail.com
+EMAIL_APP_PASSWORD=your-gmail-app-password
+EMAIL_NAME=Trello Clone
 
 # Cloudinary
 CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
@@ -223,7 +223,8 @@ CLOUDINARY_API_SECRET=your-cloudinary-api-secret
 | `DATABASE_NAME`                   | Name of your MongoDB database          |
 | `ACCESS_TOKEN_SECRET_SIGNATURE`   | Secret key for signing access tokens   |
 | `REFRESH_TOKEN_SECRET_SIGNATURE`  | Secret key for signing refresh tokens  |
-| `MAILER_SEND_API_KEY`             | API key from MailerSend                |
+| `EMAIL_USER`                      | Gmail address for sending emails       |
+| `EMAIL_APP_PASSWORD`              | Gmail app-specific password            |
 | `CLOUDINARY_CLOUD_NAME`           | Your Cloudinary cloud name             |
 | `CLOUDINARY_API_KEY`              | Your Cloudinary API key                |
 | `CLOUDINARY_API_SECRET`           | Your Cloudinary API secret             |

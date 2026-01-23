@@ -5,9 +5,8 @@ import ApiError from '~/utils/ApiError'
 import bcryptjs from 'bcryptjs'
 import { v4 as uuidv4 } from 'uuid'
 import { pickUser } from '~/utils/formatters'
-// TEMPORARILY COMMENTED: These imports are not needed while email verification is bypassed
-// import { MailerSendProvider } from '~/providers/MailerSendProvider'
-// import { WEBSITE_DOMAIN } from '~/utils/constants'
+import { sendMailProvider } from '~/providers/SendMailProvider'
+import { WEBSITE_DOMAIN } from '~/utils/constants'
 import { env } from '~/config/environment'
 import { JwtProvider } from '~/providers/JwtProvider'
 import { CloudinaryProvider } from '~/providers/CloudinaryProvider'
@@ -33,33 +32,85 @@ const createNew = async (reqBody) => {
     const createdUser = await userModel.createNew(newUser)
     const getNewUser = await userModel.findOneById(createdUser.insertedId)
 
-    // ===== TEMPORARILY BYPASSED: Email Verification Step =====
-    // NOTE: Email verification has been disabled. Users are now automatically activated.
-    // Accounts have isActive = true by default (see userModel.js).
-    // To re-enable verification, uncomment the code below and update isActive default to false.
-
-    /*
     // Gửi email cho người dùng xác thực tài khoản
     const verificationLink = `${WEBSITE_DOMAIN}/account/verification?token=${getNewUser.verifyToken}&email=${getNewUser.email}`
     const customSubject = `Email verification for ${getNewUser.email}`
     const htmlContent = `
-      <h3>New user registration verification:</h3>
-      <p><strong>User Email:</strong> ${getNewUser.email}</p>
-      <p><strong>Display Name:</strong> ${getNewUser.displayName}</p>
-      <h3>Verification link:</h3>
-      <h3>${verificationLink}</h3>
-      <h3>Sincerely, Hwinkdev</h3>
-      <p><em>Note: This email was sent to admin due to MailerSend trial limitations.</em></p>
-    `
-    // Gọi tới provider để gửi email (tạm thời gửi đến admin do trial account, sau này sẽ gửi đến email của user)
-    await MailerSendProvider.sendEmail({
-      to: 'hwink.dev@gmail.com', // Email thật đã dùng để đăng ký MailerSend
-      toName: 'Admin',
-      subject: customSubject,
-      html: htmlContent
-    })
-    */
-    // ===== END OF BYPASSED VERIFICATION CODE =====
+  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+              background-color: #f4f5f7;
+              padding: 40px 0;
+              color: #172b4d;">
+    <div style="max-width: 520px;
+                margin: 0 auto;
+                background-color: #ffffff;
+                border-radius: 8px;
+                padding: 32px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+
+      <h2 style="margin-top: 0; margin-bottom: 16px;">
+        Verify your email address
+      </h2>
+
+      <p style="margin-bottom: 16px;">
+        Hi <strong>${getNewUser.displayName}</strong>,
+      </p>
+
+      <p style="margin-bottom: 24px;">
+        Thanks for signing up for <strong>Hwinkdev Trello Clone</strong>.
+        Please confirm your email address to activate your account.
+      </p>
+
+      <div style="text-align: center; margin: 32px 0;">
+        <a href="${verificationLink}"
+           style="background-color: #0052cc;
+                  color: #ffffff;
+                  padding: 12px 24px;
+                  text-decoration: none;
+                  border-radius: 6px;
+                  font-weight: 600;
+                  display: inline-block;">
+          Verify Email
+        </a>
+      </div>
+
+      <p style="font-size: 14px; color: #5e6c84;">
+        Or copy and paste this link into your browser:
+      </p>
+
+      <p style="font-size: 14px; word-break: break-all; color: #0052cc;">
+        ${verificationLink}
+      </p>
+
+      <hr style="border: none; border-top: 1px solid #e1e4e8; margin: 32px 0;" />
+
+      <p style="font-size: 14px; color: #5e6c84; margin-bottom: 8px;">
+        <strong>Email:</strong> ${getNewUser.email}
+      </p>
+
+      <p style="font-size: 14px; color: #5e6c84;">
+        If you didn’t create an account, you can safely ignore this email.
+      </p>
+
+      <p style="margin-top: 32px;">
+        Best regards,<br />
+        <strong>Hwinkdev Team</strong>
+      </p>
+    </div>
+
+    <p style="text-align: center;
+              font-size: 12px;
+              color: #97a0af;
+              margin-top: 16px;">
+      © ${new Date().getFullYear()} Hwinkdev. All rights reserved.
+    </p>
+  </div>
+`
+    // Gửi email xác thực tới email người dùng
+    await sendMailProvider.sendMail(
+      getNewUser.email,
+      customSubject,
+      htmlContent
+    )
 
     // return trả về dữ liệu cho phía controller
     return pickUser(getNewUser)
@@ -68,9 +119,6 @@ const createNew = async (reqBody) => {
   }
 }
 
-// ===== DEPRECATED: This function is kept for backward compatibility =====
-// NOTE: Email verification is currently bypassed. Users are automatically activated upon registration.
-// This function may be re-enabled in the future if email verification is required again.
 const verifyAccount = async (reqBody) => {
   try {
     // Query user trong DB
@@ -100,7 +148,6 @@ const verifyAccount = async (reqBody) => {
     throw error
   }
 }
-// ===== END OF DEPRECATED FUNCTION =====
 
 const login = async (reqBody) => {
   try {
