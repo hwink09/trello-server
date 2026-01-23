@@ -1,4 +1,4 @@
-import 'dotenv/config'
+import "dotenv/config";
 
 export const env = {
   MONGODB_URI: process.env.MONGODB_URI,
@@ -9,7 +9,7 @@ export const env = {
 
   BUILD_MODE: process.env.BUILD_MODE,
 
-  AUTHOR: process.env.AUTHOR || 'Anonymous',
+  AUTHOR: process.env.AUTHOR || "Anonymous",
 
   WEBSITE_DOMAIN_DEV: process.env.WEBSITE_DOMAIN_DEV,
   WEBSITE_DOMAIN_PRODUCTION: process.env.WEBSITE_DOMAIN_PRODUCTION,
@@ -18,7 +18,8 @@ export const env = {
   EMAIL_USER: process.env.EMAIL_USER,
   EMAIL_APP_PASSWORD: process.env.EMAIL_APP_PASSWORD,
   EMAIL_NAME: process.env.EMAIL_NAME,
-  URL_SERVER: process.env.URL_SERVER,
+  URL_SERVER_DEV: process.env.URL_SERVER_DEV,
+  URL_SERVER_PRODUCTION: process.env.URL_SERVER_PRODUCTION,
 
   //JWT Token
   ACCESS_TOKEN_SECRET_SIGNATURE: process.env.ACCESS_TOKEN_SECRET_SIGNATURE,
@@ -30,5 +31,5 @@ export const env = {
   // Cloudinary
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
-  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET
-}
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+};
