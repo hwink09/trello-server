@@ -59,7 +59,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 
 ### Additional Features
 
-- ✅ Gmail SMTP provider via Nodemailer
+- ✅ Account verification email through the Gmail API
 - ✅ Image storage with Cloudinary
 - ✅ CORS configuration for secure cross-origin requests
 - ✅ Centralized error handling
@@ -102,7 +102,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 
 ### Email Service
 
-- **Nodemailer** (10.x) - Email sending via SMTP (Gmail)
+- **googleapis** - Gmail API v1 over HTTPS with OAuth 2.0
 
 ### Developer Tools
 
@@ -231,10 +231,12 @@ ACCESS_TOKEN_LIFE=1h
 REFRESH_TOKEN_SECRET_SIGNATURE=your-refresh-token-secret-key-here
 REFRESH_TOKEN_LIFE=14days
 
-# Email Configuration (Gmail)
+# Email Configuration (Gmail API)
+GOOGLE_CLIENT_ID=your-oauth-client-id
+GOOGLE_CLIENT_SECRET=your-oauth-client-secret
+GOOGLE_REFRESH_TOKEN=your-oauth-refresh-token
 EMAIL_USER=your-gmail@gmail.com
-EMAIL_APP_PASSWORD=your-gmail-app-password
-EMAIL_NAME=Trello Clone
+EMAIL_NAME='Hwink Trello'
 
 # Cloudinary
 CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
@@ -250,11 +252,22 @@ CLOUDINARY_API_SECRET=your-cloudinary-api-secret
 | `DATABASE_NAME`                  | Name of your MongoDB database         |
 | `ACCESS_TOKEN_SECRET_SIGNATURE`  | Secret key for signing access tokens  |
 | `REFRESH_TOKEN_SECRET_SIGNATURE` | Secret key for signing refresh tokens |
-| `EMAIL_USER`                     | Gmail address for sending emails      |
-| `EMAIL_APP_PASSWORD`             | Gmail app-specific password           |
+| `GOOGLE_CLIENT_ID`               | Google Cloud OAuth client ID          |
+| `GOOGLE_CLIENT_SECRET`           | Google Cloud OAuth client secret      |
+| `GOOGLE_REFRESH_TOKEN`           | Refresh token for the Gmail sender    |
+| `EMAIL_USER`                     | Gmail address authorized by the refresh token |
+| `EMAIL_NAME`                     | Sender display name                   |
 | `CLOUDINARY_CLOUD_NAME`          | Your Cloudinary cloud name            |
 | `CLOUDINARY_API_KEY`             | Your Cloudinary API key               |
 | `CLOUDINARY_API_SECRET`          | Your Cloudinary API secret            |
+
+### Gmail API on Render
+
+Enable the Gmail API in the Google Cloud project and grant offline access to the sender account with the `https://www.googleapis.com/auth/gmail.send` scope. Set the five email variables in Render and set `WEBSITE_DOMAIN_PRODUCTION` to the frontend origin that handles `/account/verification`. The backend uses the refresh token over HTTPS with the configured Gmail address. No custom domain or backend OAuth callback is required. [Gmail API authorization](https://developers.google.com/workspace/gmail/api/auth/web-server)
+
+Google refresh tokens issued for an external OAuth app in **Testing** expire after seven days when using Gmail scopes. For ongoing production delivery, move the OAuth app to **In Production**, obtain a fresh token for the sender, and update `GOOGLE_REFRESH_TOKEN` in Render. [Google OAuth refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
+
+The backend creates a unique index on `users.email` at startup to prevent concurrent registrations from sending duplicate messages. The MongoDB account needs permission to create the index. If an existing database contains duplicate email values, reconcile those records before deploying.
 
 ---
 

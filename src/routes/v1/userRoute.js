@@ -12,8 +12,7 @@ Router.route('/register').post(
   userController.createNew
 )
 
-// Email verification disabled
-// Router.route('/verify').put(userValidation.verifyAccount, userController.verifyAccount)
+Router.route('/verify').put(userValidation.verifyAccount, userController.verifyAccount)
 
 Router.route('/login').post(userValidation.login, userController.login)
 

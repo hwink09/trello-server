@@ -11,7 +11,8 @@ import {
 
 const createNew = async (req, res, next) => {
   const correctCondition = Joi.object({
-    email: Joi.string().required().pattern(EMAIL_RULE).message(EMAIL_RULE_MESSAGE),
+    email: Joi.string().required().email({ tlds: { allow: false } })
+      .messages({ 'string.email': EMAIL_RULE_MESSAGE }),
     password: Joi.string()
       .required()
       .pattern(PASSWORD_RULE)

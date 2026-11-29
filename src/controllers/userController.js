@@ -13,8 +13,6 @@ const createNew = async (req, res, next) => {
   }
 }
 
-// Email verification disabled
-/*
 const verifyAccount = async (req, res, next) => {
   try {
     const result = await userService.verifyAccount(req.body)
@@ -23,7 +21,6 @@ const verifyAccount = async (req, res, next) => {
     next(error)
   }
 }
-*/
 
 const login = async (req, res, next) => {
   try {
@@ -94,7 +91,7 @@ const update = async (req, res, next) => {
 
 export const userController = {
   createNew,
-  // verifyAccount, // Email verification disabled
+  verifyAccount,
   login,
   logout,
   refreshToken,

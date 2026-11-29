@@ -8,154 +8,74 @@ import { env } from '#src/config/environment.js'
 import { userModel } from '#src/models/userModel.js'
 import { CloudinaryProvider } from '#src/providers/CloudinaryProvider.js'
 import { JwtProvider } from '#src/providers/JwtProvider.js'
-// import { sendMailProvider } from '#src/providers/SendMailProvider.js'
+import { sendMailProvider } from '#src/providers/SendMailProvider.js'
+import { emailVerificationTemplate } from '#src/templates/emailVerification.js'
 import ApiError from '#src/utils/ApiError.js'
-// import { WEBSITE_DOMAIN } from '#src/utils/constants.js'
+import { WEBSITE_DOMAIN } from '#src/utils/constants.js'
 import { pickUser } from '#src/utils/formatters.js'
 
 const createNew = async (reqBody) => {
+  const { email, password } = reqBody
+  if (await userModel.findOneByEmail(email)) {
+    throw new ApiError(StatusCodes.CONFLICT, 'Email already exist!')
+  }
+
+  const nameFromEmail = email.split('@')[0]
+  const verifyToken = randomUUID()
+  const verificationUrl = new URL('/account/verification', WEBSITE_DOMAIN)
+  verificationUrl.searchParams.set('token', verifyToken)
+  verificationUrl.searchParams.set('email', email)
+  const customSubject = 'Verify your email | Hwink Trello'
+  const htmlContent = emailVerificationTemplate({
+    username: nameFromEmail,
+    email,
+    verificationLink: verificationUrl.href
+  })
+
+  let createdUser
   try {
-    // Kiểm tra xem email đã tồn tại hay chưa
-    const existUser = await userModel.findOneByEmail(reqBody.email)
-    if (existUser) {
-      throw new ApiError(StatusCodes.CONFLICT, 'Email already exist!')
-    }
-    // Tạo data để lwu vào DB
-    const nameFromEmail = reqBody.email.split('@')[0]
-    const newUser = {
-      email: reqBody.email,
-      password: bcryptjs.hashSync(reqBody.password, 8), // Tham số thứ 8 là độ phức tạp, càng cao băm càng lâu
+    createdUser = await userModel.createNew({
+      email,
+      password: bcryptjs.hashSync(password, 8),
       username: nameFromEmail,
-      displayName: nameFromEmail, // mặc định giống username sau này có thể update
-      verifyToken: randomUUID()
-    }
-
-    // Thực hiện lưu vào DB
-    const createdUser = await userModel.createNew(newUser)
-    const getNewUser = await userModel.findOneById(createdUser.insertedId)
-
-    // Email verification disabled - accounts are active immediately (isActive = true by default)
-    /*
-    const verificationLink = `${WEBSITE_DOMAIN}/account/verification?token=${getNewUser.verifyToken}&email=${getNewUser.email}`;
-    const customSubject = `Email verification for ${getNewUser.email}`;
-    const htmlContent = `
-  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-              background-color: #f4f5f7;
-              padding: 40px 0;
-              color: #172b4d;">
-    <div style="max-width: 520px;
-                margin: 0 auto;
-                background-color: #ffffff;
-                border-radius: 8px;
-                padding: 32px;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
-
-      <h2 style="margin-top: 0; margin-bottom: 16px;">
-        Verify your email address
-      </h2>
-
-      <p style="margin-bottom: 16px;">
-        Hi <strong>${getNewUser.displayName}</strong>,
-      </p>
-
-      <p style="margin-bottom: 24px;">
-        Thanks for signing up for <strong>Hwinkdev Trello Clone</strong>.
-        Please confirm your email address to activate your account.
-      </p>
-
-      <div style="text-align: center; margin: 32px 0;">
-        <a href="${verificationLink}"
-           style="background-color: #0052cc;
-                  color: #ffffff;
-                  padding: 12px 24px;
-                  text-decoration: none;
-                  border-radius: 6px;
-                  font-weight: 600;
-                  display: inline-block;">
-          Verify Email
-        </a>
-      </div>
-
-      <p style="font-size: 14px; color: #5e6c84;">
-        Or copy and paste this link into your browser:
-      </p>
-
-      <p style="font-size: 14px; word-break: break-all; color: #0052cc;">
-        ${verificationLink}
-      </p>
-
-      <hr style="border: none; border-top: 1px solid #e1e4e8; margin: 32px 0;" />
-
-      <p style="font-size: 14px; color: #5e6c84; margin-bottom: 8px;">
-        <strong>Email:</strong> ${getNewUser.email}
-      </p>
-
-      <p style="font-size: 14px; color: #5e6c84;">
-        If you didn’t create an account, you can safely ignore this email.
-      </p>
-
-      <p style="margin-top: 32px;">
-        Best regards,<br />
-        <strong>Hwinkdev Team</strong>
-      </p>
-    </div>
-
-    <p style="text-align: center;
-              font-size: 12px;
-              color: #97a0af;
-              margin-top: 16px;">
-      © ${new Date().getFullYear()} Hwinkdev. All rights reserved.
-    </p>
-  </div>
-`;
-    // Email verification disabled - accounts are active immediately (isActive = true by default)
-    /*
-    try {
-      await sendMailProvider.sendMail(
-        getNewUser.email,
-        customSubject,
-        htmlContent,
-      );
-    } catch (emailError) {
-      console.error("Failed to send verification email:", emailError.message);
-    }
-    */
-
-    // return trả về dữ liệu cho phía controller
-    return pickUser(getNewUser)
+      displayName: nameFromEmail,
+      verifyToken
+    })
   } catch (error) {
+    if (error.code === 11000) {
+      throw new ApiError(StatusCodes.CONFLICT, 'Email already exist!', { cause: error })
+    }
     throw error
   }
+
+  try {
+    await sendMailProvider.sendMail(email, customSubject, htmlContent)
+  } catch (error) {
+    try {
+      await userModel.deleteUnverified(createdUser._id, verifyToken)
+    } catch (cleanupError) {
+      // eslint-disable-next-line no-console
+      console.error('Could not roll back unverified registration after email failure')
+      throw new ApiError(StatusCodes.SERVICE_UNAVAILABLE, 'Unable to complete registration. Please contact support.', {
+        cause: new AggregateError([error, cleanupError])
+      })
+    }
+    throw error
+  }
+
+  return pickUser(createdUser)
 }
 
-// Email verification disabled
-/*
 const verifyAccount = async (reqBody) => {
-  try {
-    const existUser = await userModel.findOneByEmail(reqBody.email);
+  const { email, token } = reqBody
+  const updatedUser = await userModel.activate(email, token)
+  if (updatedUser) return pickUser(updatedUser)
 
-    if (!existUser)
-      throw new ApiError(StatusCodes.NOT_FOUND, "Account not found!");
-    if (existUser.isActive)
-      throw new ApiError(StatusCodes.NOT_ACCEPTABLE, "Account already active!");
-    if (reqBody.token !== existUser.verifyToken)
-      throw new ApiError(
-        StatusCodes.NOT_ACCEPTABLE,
-        "Verification token is invalid!",
-      );
-
-    const updateData = {
-      isActive: true,
-      verifyToken: null,
-    };
-    const updatedUser = await userModel.update(existUser._id, updateData);
-
-    return pickUser(updatedUser);
-  } catch (error) {
-    throw error;
-  }
-};
-*/
+  const existUser = await userModel.findOneByEmail(email)
+  if (!existUser) throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
+  if (existUser.isActive) throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account already active!')
+  throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Verification token is invalid!')
+}
 
 const login = async (reqBody) => {
   try {
@@ -276,7 +196,7 @@ const update = async (userId, reqBody, userAvatarFile) => {
 
 export const userService = {
   createNew,
-  // verifyAccount, // Email verification disabled
+  verifyAccount,
   login,
   refreshToken,
   update

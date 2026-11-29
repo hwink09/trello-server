@@ -6,6 +6,7 @@ export const env = {
 
   LOCAL_DEV_APP_HOST: process.env.LOCAL_DEV_APP_HOST,
   LOCAL_DEV_APP_PORT: process.env.LOCAL_DEV_APP_PORT,
+  PORT: process.env.PORT,
 
   BUILD_MODE: process.env.BUILD_MODE,
 
@@ -14,11 +15,12 @@ export const env = {
   WEBSITE_DOMAIN_DEV: process.env.WEBSITE_DOMAIN_DEV,
   WEBSITE_DOMAIN_PRODUCTION: process.env.WEBSITE_DOMAIN_PRODUCTION,
 
-  // Send Email
+  // Email Configurations
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  GOOGLE_REFRESH_TOKEN: process.env.GOOGLE_REFRESH_TOKEN,
   EMAIL_USER: process.env.EMAIL_USER,
-  EMAIL_APP_PASSWORD: process.env.EMAIL_APP_PASSWORD,
-  EMAIL_NAME: process.env.EMAIL_NAME,
-  URL_SERVER: process.env.URL_SERVER,
+  EMAIL_NAME: process.env.EMAIL_NAME || 'Hwink Trello',
 
   //JWT Token
   ACCESS_TOKEN_SECRET_SIGNATURE: process.env.ACCESS_TOKEN_SECRET_SIGNATURE,

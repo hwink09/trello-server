@@ -18,8 +18,7 @@ const USER_COLLECTION_SCHEMA = Joi.object({
     .valid(...Object.values(USER_ROLES))
     .default(USER_ROLES.CLIENT),
 
-  // Accounts are active immediately upon registration (email verification disabled)
-  isActive: Joi.boolean().default(true),
+  isActive: Joi.boolean().default(false),
   verifyToken: Joi.string(),
 
   createdAt: Joi.date().timestamp('javascript').default(Date.now),
@@ -28,7 +27,11 @@ const USER_COLLECTION_SCHEMA = Joi.object({
 })
 
 // Chỉ định ra những Fields mà chúng ta không muốn cho phép cập nhật trong hàm update()
-const INVALID_UPDATE_FIELDS = ['_id', 'email', 'username', 'createdAt']
+const INVALID_UPDATE_FIELDS = ['_id', 'email', 'username', 'createdAt', 'isActive', 'verifyToken']
+
+const ensureIndexes = () => GET_DB()
+  .collection(USER_COLLECTION_NAME)
+  .createIndex({ email: 1 }, { unique: true })
 
 const validateBeforeCreate = async (data) => {
   return await USER_COLLECTION_SCHEMA.validateAsync(data, {
@@ -37,16 +40,24 @@ const validateBeforeCreate = async (data) => {
 }
 
 const createNew = async (data) => {
-  try {
-    const validData = await validateBeforeCreate(data)
-    const createdUser = await GET_DB()
-      .collection(USER_COLLECTION_NAME)
-      .insertOne(validData)
-    return createdUser
-  } catch (error) {
-    throw new Error(error, { cause: error })
-  }
+  const validData = await validateBeforeCreate(data)
+  const { insertedId } = await GET_DB()
+    .collection(USER_COLLECTION_NAME)
+    .insertOne(validData)
+  return { ...validData, _id: insertedId }
 }
+
+const deleteUnverified = (userId, verifyToken) => GET_DB()
+  .collection(USER_COLLECTION_NAME)
+  .deleteOne({ _id: userId, isActive: false, verifyToken })
+
+const activate = (email, verifyToken) => GET_DB()
+  .collection(USER_COLLECTION_NAME)
+  .findOneAndUpdate(
+    { email, isActive: { $ne: true }, verifyToken },
+    { $set: { isActive: true, verifyToken: null } },
+    { returnDocument: 'after' }
+  )
 
 const findOneById = async (userId) => {
   try {
@@ -96,7 +107,10 @@ export const userModel = {
   USER_COLLECTION_NAME,
   USER_COLLECTION_SCHEMA,
   USER_ROLES,
+  ensureIndexes,
   createNew,
+  deleteUnverified,
+  activate,
   findOneById,
   findOneByEmail,
   update

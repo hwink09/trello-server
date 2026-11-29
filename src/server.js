@@ -11,6 +11,7 @@ import { corsOptions } from '#src/config/cors.js'
 import { env } from '#src/config/environment.js'
 import { CLOSE_DB, CONNECT_DB } from '#src/config/mongodb.js'
 import { errorHandlingMiddleware } from '#src/middlewares/errorHandlingMiddleware.js'
+import { userModel } from '#src/models/userModel.js'
 import { APIs_V1 } from '#src/routes/v1/index.js'
 import { inviteUserToBoardSocket } from '#src/sockets/inviteUserToBoardSocket.js'
 import { WHITELIST_DOMAINS } from '#src/utils/constants.js'
@@ -154,6 +155,12 @@ try {
   console.log('1. Connecting to MongoDB Atlas...')
   await CONNECT_DB()
   console.log('2. Connected to MongoDB Atlas!')
+  await userModel.ensureIndexes().catch((error) => {
+    if (error.code === 11000) {
+      throw new Error('Cannot enforce unique user emails. Resolve duplicate user records before starting the server.')
+    }
+    throw error
+  })
   await START_SERVER()
 } catch (error) {
   console.error('Error starting the server:', error)
