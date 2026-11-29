@@ -1,7 +1,8 @@
 import express from 'express'
-import { boardValidation } from '~/validations/boardValidation'
-import { boardController } from '~/controllers/boardController'
-import { authMiddleware } from '~/middlewares/authMiddleware'
+
+import { boardController } from '#src/controllers/boardController.js'
+import { authMiddleware } from '#src/middlewares/authMiddleware.js'
+import { boardValidation } from '#src/validations/boardValidation.js'
 
 const Router = express.Router()
 

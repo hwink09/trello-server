@@ -1,5 +1,6 @@
 import { MongoClient, ServerApiVersion } from 'mongodb'
-import { env } from '~/config/environment'
+
+import { env } from '#src/config/environment.js'
 
 // khởi tạo một đối tượng trelloDatabaseInstance ban đầu là null (vì chưa connect)
 let trelloDatabaseInstance = null

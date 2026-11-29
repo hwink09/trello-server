@@ -1,8 +1,9 @@
 import express from 'express'
-import { cardValidation } from '~/validations/cardValidation'
-import { cardController } from '~/controllers/cardController'
-import { authMiddleware } from '~/middlewares/authMiddleware'
-import { multerUploadMiddleware } from '~/middlewares/multerUploadMiddleware'
+
+import { cardValidation } from '#src/validations/cardValidation.js'
+import { cardController } from '#src/controllers/cardController.js'
+import { authMiddleware } from '#src/middlewares/authMiddleware.js'
+import { multerUploadMiddleware } from '#src/middlewares/multerUploadMiddleware.js'
 
 const Router = express.Router()
 

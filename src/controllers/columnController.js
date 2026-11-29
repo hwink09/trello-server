@@ -1,5 +1,6 @@
 import { StatusCodes } from 'http-status-codes'
-import { columnService } from '~/services/columnService'
+
+import { columnService } from '#src/services/columnService.js'
 
 const createNew = async (req, res, next) => {
   try {

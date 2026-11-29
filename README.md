@@ -2,9 +2,9 @@
 
 A robust and scalable RESTful API for a Trello-like task management application, built with Node.js, Express, and MongoDB. This backend service provides comprehensive board, column, and card management features, along with real-time collaboration capabilities using Socket.IO.
 
-[![Node.js](https://img.shields.io/badge/Node.js-18.x+-green.svg)](https://nodejs.org/)
-[![Express](https://img.shields.io/badge/Express-4.18.2-blue.svg)](https://expressjs.com/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-6.0.0-green.svg)](https://www.mongodb.com/)
+[![Node.js](https://img.shields.io/badge/Node.js-24+-green.svg)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-5-blue.svg)](https://expressjs.com/)
+[![MongoDB Driver](https://img.shields.io/badge/MongoDB%20Driver-7-green.svg)](https://www.mongodb.com/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
@@ -13,6 +13,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 
 - [Features](#-features)
 - [Tech Stack](#-tech-stack)
+- [Getting Started](#getting-started)
 - [Project Structure](#-project-structure)
 - [Environment Variables](#-environment-variables)
 - [Real-time Events](#-real-time-events)
@@ -28,7 +29,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 
 ### User Management
 
-- ✅ User registration with email verification
+- ✅ User registration with immediate account activation
 - ✅ Secure authentication with JWT (Access & Refresh Tokens)
 - ✅ HTTP-only cookie-based token storage
 - ✅ Profile management with avatar upload
@@ -58,7 +59,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 
 ### Additional Features
 
-- ✅ Email notifications via Nodemailer (Gmail SMTP)
+- ✅ Gmail SMTP provider via Nodemailer
 - ✅ Image storage with Cloudinary
 - ✅ CORS configuration for secure cross-origin requests
 - ✅ Centralized error handling
@@ -71,46 +72,59 @@ A robust and scalable RESTful API for a Trello-like task management application,
 
 ### Backend Framework
 
-- **Node.js** (>=18.x) - JavaScript runtime
-- **Express.js** (4.18.2) - Web application framework
+- **Node.js** (24+) - JavaScript runtime with native ESM
+- **Express.js** (5.x) - Web application framework
 
 ### Database
 
-- **MongoDB** (6.0.0) - NoSQL database
+- **MongoDB Node.js driver** (7.x) - Database client
 - **MongoDB Atlas** - Cloud database hosting
 
 ### Authentication & Security
 
-- **jsonwebtoken** (9.0.2) - JWT token generation and verification
-- **bcryptjs** (2.4.3) - Password hashing
+- **jsonwebtoken** (9.x) - JWT token generation and verification
+- **bcryptjs** (3.x) - Password hashing
 - **cookie-parser** (1.4.7) - Cookie parsing middleware
 
 ### File Upload & Storage
 
-- **Multer** (2.0.2) - Multipart form data handling
-- **Cloudinary** (2.7.0) - Cloud-based image storage
-- **Streamifier** (0.1.1) - Buffer to stream conversion
+- **Multer** (2.x) - Multipart form data handling
+- **Cloudinary** (2.x) - Cloud-based image storage
 
 ### Real-time Communication
 
-- **Socket.IO** (4.8.1) - Bidirectional event-based communication
+- **Socket.IO** (4.x) - Bidirectional event-based communication
 
 ### Validation & Utilities
 
-- **Joi** (17.13.3) - Schema validation
-- **Lodash** (4.17.21) - Utility functions
-- **uuid** (9.0.1) - Unique identifier generation
+- **Joi** (18.x) - Schema validation
+- **Lodash** (4.x) - Utility functions
 
 ### Email Service
 
-- **Nodemailer** (6.9.16) - Email sending via SMTP (Gmail)
+- **Nodemailer** (10.x) - Email sending via SMTP (Gmail)
 
 ### Developer Tools
 
-- **Babel** - ES6+ transpilation
-- **ESLint** - Code linting
-- **Nodemon** - Development auto-restart
-- **dotenv** (16.6.1) - Environment variable management
+- **ESLint** (10.x) - Code linting with Flat Config
+- **Node.js watch mode** - Development auto-restart
+- **dotenv** - Environment variable management
+
+---
+
+## Getting Started
+
+Use Node.js 24 or newer. Copy `.env.example` to `.env`, then configure MongoDB and the other services you use.
+
+```sh
+npm ci
+npm run dev
+npm run lint
+```
+
+Development runs with `BUILD_MODE=dev` and uses `LOCAL_DEV_APP_HOST` and `LOCAL_DEV_APP_PORT`. The status endpoint is `GET /v1/status`.
+
+For production, set `PORT` and the service environment variables in your hosting platform. Install with `npm ci --omit=dev` and start with `npm start`. The start script sets `BUILD_MODE=production` and runs `src/server.js` directly.
 
 ---
 
@@ -183,8 +197,7 @@ trello-api/
 │   │
 │   └── server.js            # Application entry point
 │
-├── .babelrc                 # Babel configuration
-├── .eslintrc.cjs            # ESLint configuration
+├── eslint.config.js        # ESLint Flat Config
 ├── jsconfig.json            # JavaScript configuration
 ├── package.json             # Project dependencies
 └── README.md                # Project documentation
@@ -202,6 +215,7 @@ AUTHOR=YourName
 BUILD_MODE=dev
 LOCAL_DEV_APP_HOST=localhost
 LOCAL_DEV_APP_PORT=8017
+# PORT=8017 # Required when using npm start outside a hosting platform
 
 # Database
 MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net

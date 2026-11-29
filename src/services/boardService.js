@@ -1,12 +1,12 @@
-import { slugify } from '~/utils/formatters'
-import { boardModel } from '~/models/boardModel'
-import ApiError from '~/utils/ApiError'
 import { StatusCodes } from 'http-status-codes'
-import { cloneDeep } from 'lodash'
+import lodash from 'lodash'
 
-import { columnModel } from '~/models/columnModel'
-import { cardModel } from '~/models/cardModel'
-import { DEFAULT_ITEMS_PER_PAGE, DEFAULT_PAGE } from '~/utils/constants'
+import { boardModel } from '#src/models/boardModel.js'
+import { cardModel } from '#src/models/cardModel.js'
+import { columnModel } from '#src/models/columnModel.js'
+import ApiError from '#src/utils/ApiError.js'
+import { DEFAULT_ITEMS_PER_PAGE, DEFAULT_PAGE } from '#src/utils/constants.js'
+import { slugify } from '#src/utils/formatters.js'
 
 /* eslint-disable no-useless-catch */
 const createNew = async (userId, reqBody) => {
@@ -57,7 +57,7 @@ const getDetails = async (userId, boardId) => {
     }
 
     // 1. DeepClone board ra một cái mới để xử lí, không ảnh hưởng tới board ban đầu, tùy mục đích có cần hay không
-    const resBoard = cloneDeep(board)
+    const resBoard = lodash.cloneDeep(board)
     // 2. Đưa card về đúng column của nó
     resBoard.columns.forEach((column) => {
       column.cards = resBoard.cards.filter((card) =>

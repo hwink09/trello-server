@@ -1,9 +1,10 @@
 /* eslint-disable no-useless-catch */
-import { columnModel } from '~/models/columnModel'
-import { boardModel } from '~/models/boardModel'
-import { cardModel } from '~/models/cardModel'
 import { StatusCodes } from 'http-status-codes'
-import ApiError from '~/utils/ApiError'
+
+import { boardModel } from '#src/models/boardModel.js'
+import { cardModel } from '#src/models/cardModel.js'
+import { columnModel } from '#src/models/columnModel.js'
+import ApiError from '#src/utils/ApiError.js'
 
 const createNew = async (reqBody) => {
   try {
@@ -12,9 +13,7 @@ const createNew = async (reqBody) => {
     }
 
     const createdColumn = await columnModel.createNew(newColumn)
-    const getNewColumn = await columnModel.findOneById(
-      createdColumn.insertedId
-    )
+    const getNewColumn = await columnModel.findOneById(createdColumn.insertedId)
 
     if (getNewColumn) {
       // Xử lí cấu trúc ở đây trước khi dữ liệu được trả về

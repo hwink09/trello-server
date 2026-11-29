@@ -14,7 +14,7 @@ const generateToken = async (userInfo, secretSignature, tokenLife) => {
       expiresIn: tokenLife
     })
   } catch (error) {
-    throw Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -27,7 +27,7 @@ const verifyToken = async (token, secretSignature) => {
     // Hàm verify của thư viện JWT
     return JWT.verify(token, secretSignature)
   } catch (error) {
-    throw Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 

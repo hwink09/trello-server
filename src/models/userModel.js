@@ -1,18 +1,14 @@
 import Joi from 'joi'
 import { ObjectId } from 'mongodb'
-import { GET_DB } from '~/config/mongodb'
-import { USER_ROLES } from '~/utils/constants'
-import { EMAIL_RULE, EMAIL_RULE_MESSAGE } from '~/utils/validators'
 
-// Define tạm 2 roles cho user
+import { GET_DB } from '#src/config/mongodb.js'
+import { USER_ROLES } from '#src/utils/constants.js'
+import { EMAIL_RULE, EMAIL_RULE_MESSAGE } from '#src/utils/validators.js'
 
 // Define Collection (name & schema)
 const USER_COLLECTION_NAME = 'users'
 const USER_COLLECTION_SCHEMA = Joi.object({
-  email: Joi.string()
-    .required()
-    .pattern(EMAIL_RULE)
-    .message(EMAIL_RULE_MESSAGE),
+  email: Joi.string().required().pattern(EMAIL_RULE).message(EMAIL_RULE_MESSAGE),
   password: Joi.string().required(),
   // username cắt ra từ email sẽ có khả năng không unique bởi vì sẽ có những tên email trùng nhau nhưng từ những nhà cung cấp khác nhau
   username: Joi.string().required().trim().strict(),
@@ -48,7 +44,7 @@ const createNew = async (data) => {
       .insertOne(validData)
     return createdUser
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -59,7 +55,7 @@ const findOneById = async (userId) => {
       .findOne({ _id: new ObjectId(userId) })
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -70,7 +66,7 @@ const findOneByEmail = async (emailValue) => {
       .findOne({ email: emailValue })
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -92,7 +88,7 @@ const update = async (userId, updateData) => {
       )
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 

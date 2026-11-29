@@ -1,15 +1,17 @@
 /* eslint-disable no-useless-catch */
-import { StatusCodes } from 'http-status-codes'
-import { userModel } from '~/models/userModel'
-import ApiError from '~/utils/ApiError'
+import { randomUUID } from 'node:crypto'
+
 import bcryptjs from 'bcryptjs'
-import { v4 as uuidv4 } from 'uuid'
-import { pickUser } from '~/utils/formatters'
-// import { sendMailProvider } from '~/providers/SendMailProvider'
-// import { WEBSITE_DOMAIN } from '~/utils/constants'
-import { env } from '~/config/environment'
-import { JwtProvider } from '~/providers/JwtProvider'
-import { CloudinaryProvider } from '~/providers/CloudinaryProvider'
+import { StatusCodes } from 'http-status-codes'
+
+import { env } from '#src/config/environment.js'
+import { userModel } from '#src/models/userModel.js'
+import { CloudinaryProvider } from '#src/providers/CloudinaryProvider.js'
+import { JwtProvider } from '#src/providers/JwtProvider.js'
+// import { sendMailProvider } from '#src/providers/SendMailProvider.js'
+import ApiError from '#src/utils/ApiError.js'
+// import { WEBSITE_DOMAIN } from '#src/utils/constants.js'
+import { pickUser } from '#src/utils/formatters.js'
 
 const createNew = async (reqBody) => {
   try {
@@ -25,7 +27,7 @@ const createNew = async (reqBody) => {
       password: bcryptjs.hashSync(reqBody.password, 8), // Tham số thứ 8 là độ phức tạp, càng cao băm càng lâu
       username: nameFromEmail,
       displayName: nameFromEmail, // mặc định giống username sau này có thể update
-      verifyToken: uuidv4()
+      verifyToken: randomUUID()
     }
 
     // Thực hiện lưu vào DB
@@ -161,8 +163,7 @@ const login = async (reqBody) => {
     const existUser = await userModel.findOneByEmail(reqBody.email)
 
     // Các bước kiểm tra cần thiết
-    if (!existUser)
-      throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
+    if (!existUser) throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
     if (!existUser.isActive)
       throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account is not active!')
     if (!bcryptjs.compareSync(reqBody.password, existUser.password)) {
@@ -234,8 +235,7 @@ const update = async (userId, reqBody, userAvatarFile) => {
   try {
     // Query user trong DB và kiểm tra cho chắc chắn
     const existUser = await userModel.findOneById(userId)
-    if (!existUser)
-      throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
+    if (!existUser) throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
     if (!existUser.isActive)
       throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account is not active!')
 

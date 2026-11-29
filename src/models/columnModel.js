@@ -1,7 +1,8 @@
 import Joi from 'joi'
 import { ObjectId } from 'mongodb'
-import { GET_DB } from '~/config/mongodb'
-import { OBJECT_ID_RULE, OBJECT_ID_RULE_MESSAGE } from '~/utils/validators'
+
+import { GET_DB } from '#src/config/mongodb.js'
+import { OBJECT_ID_RULE, OBJECT_ID_RULE_MESSAGE } from '#src/utils/validators.js'
 
 // Define Collection (name & schema)
 const COLUMN_COLLECTION_NAME = 'columns'
@@ -42,7 +43,7 @@ const createNew = async (data) => {
       .collection(COLUMN_COLLECTION_NAME)
       .insertOne(newColumnToAdd)
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -54,7 +55,7 @@ const findOneById = async (columnId) => {
         _id: new ObjectId(columnId)
       })
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -71,7 +72,7 @@ const pushCardOrderIds = async (card) => {
 
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -79,8 +80,7 @@ const update = async (columnId, updateData) => {
   try {
     // Lọc những cái field mà chúng ta không cho phép cập nhật linh tinh
     Object.keys(updateData).forEach((fieldName) => {
-      if (INVALID_UPDATE_FIELDS.includes(fieldName))
-        delete updateData[fieldName]
+      if (INVALID_UPDATE_FIELDS.includes(fieldName)) delete updateData[fieldName]
     })
 
     // Đối với những dữ liệu liên quan đến ObjectId, biến đổi ở đây
@@ -100,7 +100,7 @@ const update = async (columnId, updateData) => {
 
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -112,7 +112,7 @@ const deleteOneById = async (columnId) => {
         _id: new ObjectId(columnId)
       })
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 

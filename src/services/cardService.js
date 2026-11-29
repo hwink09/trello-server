@@ -1,7 +1,7 @@
 /* eslint-disable no-useless-catch */
-import { cardModel } from '~/models/cardModel'
-import { columnModel } from '~/models/columnModel'
-import { CloudinaryProvider } from '~/providers/CloudinaryProvider'
+import { cardModel } from '#src/models/cardModel.js'
+import { columnModel } from '#src/models/columnModel.js'
+import { CloudinaryProvider } from '#src/providers/CloudinaryProvider.js'
 
 const createNew = async (reqBody) => {
   try {

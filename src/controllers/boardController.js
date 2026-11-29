@@ -1,5 +1,6 @@
 import { StatusCodes } from 'http-status-codes'
-import { boardService } from '~/services/boardService'
+
+import { boardService } from '#src/services/boardService.js'
 
 const createNew = async (req, res, next) => {
   try {

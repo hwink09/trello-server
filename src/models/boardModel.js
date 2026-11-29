@@ -1,11 +1,12 @@
 import Joi from 'joi'
 import { ObjectId } from 'mongodb'
-import { GET_DB } from '~/config/mongodb'
-import { OBJECT_ID_RULE, OBJECT_ID_RULE_MESSAGE } from '~/utils/validators'
-import { BOARD_TYPES } from '~/utils/constants'
-import { columnModel } from '~/models/columnModel'
-import { cardModel } from '~/models/cardModel'
-import { userModel } from '~/models/userModel'
+
+import { GET_DB } from '#src/config/mongodb.js'
+import { cardModel } from '#src/models/cardModel.js'
+import { columnModel } from '#src/models/columnModel.js'
+import { userModel } from '#src/models/userModel.js'
+import { BOARD_TYPES } from '#src/utils/constants.js'
+import { OBJECT_ID_RULE, OBJECT_ID_RULE_MESSAGE } from '#src/utils/validators.js'
 
 // Define Collection (Name & Schema)
 const BOARD_COLLECTION_NAME = 'boards'
@@ -13,7 +14,9 @@ const BOARD_COLLECTION_SCHEMA = Joi.object({
   title: Joi.string().required().min(3).max(50).trim().strict(),
   slug: Joi.string().required().min(3).trim().strict(),
   description: Joi.string().required().min(3).max(255).trim().strict(),
-  type: Joi.string().valid(...Object.values(BOARD_TYPES)).required(),
+  type: Joi.string()
+    .valid(...Object.values(BOARD_TYPES))
+    .required(),
 
   columnOrderIds: Joi.array()
     .items(Joi.string().pattern(OBJECT_ID_RULE).message(OBJECT_ID_RULE_MESSAGE))
@@ -51,7 +54,7 @@ const createNew = async (userId, data) => {
     }
     return await GET_DB().collection(BOARD_COLLECTION_NAME).insertOne(newBoardToAdd)
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -63,7 +66,7 @@ const findOneById = async (boardId) => {
         _id: new ObjectId(boardId)
       })
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -92,11 +95,11 @@ const getBoards = async (userId, page, itemsPerPage, queryFilter) => {
         // queryConditions.push({ [key]: { $regex: queryFilter[key] } })
 
         // Không phân biệt chữ hoa chữ thường
-        queryConditions.push({ [key]: { $regex: new RegExp(queryFilter[key], 'i') } })
+        queryConditions.push({
+          [key]: { $regex: new RegExp(queryFilter[key], 'i') }
+        })
       })
-
     }
-
 
     const query = await GET_DB()
       .collection(BOARD_COLLECTION_NAME)
@@ -129,7 +132,7 @@ const getBoards = async (userId, page, itemsPerPage, queryFilter) => {
       totalBoards: res.queryTotalBoard[0]?.countedAllBoards || 0
     }
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -180,7 +183,7 @@ const getDetails = async (userId, boardId) => {
             as: 'owners',
             // pipeline trong lookup là để xử lí một hoặc nhiều luồng cần thiết
             // $project: để lọc những trường cần thiết bằng cách gán giá trị bằng 0
-            pipeline: [{ $project: { 'password': 0, 'verifyToken': 0 } }]
+            pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
           }
         },
         {
@@ -189,14 +192,14 @@ const getDetails = async (userId, boardId) => {
             localField: 'memberIds',
             foreignField: '_id',
             as: 'members',
-            pipeline: [{ $project: { 'password': 0, 'verifyToken': 0 } }]
+            pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
           }
         }
       ])
       .toArray()
     return result[0] || null
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -214,7 +217,7 @@ const pushColumnOrderIds = async (column) => {
 
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -232,7 +235,7 @@ const pullColumnOrderIds = async (column) => {
 
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
@@ -240,8 +243,7 @@ const update = async (boardId, updateData) => {
   try {
     // Lọc những cái field mà chúng ta không cho phép cập nhật linh tinh
     Object.keys(updateData).forEach((fieldName) => {
-      if (INVALID_UPDATE_FIELDS.includes(fieldName))
-        delete updateData[fieldName]
+      if (INVALID_UPDATE_FIELDS.includes(fieldName)) delete updateData[fieldName]
     })
 
     // Đối với những dữ liệu liên quan đến ObjectId, biến đổi ở đây
@@ -261,21 +263,23 @@ const update = async (boardId, updateData) => {
 
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 
 const pushMembersIds = async (boardId, userId) => {
   try {
-    const result = await GET_DB().collection(BOARD_COLLECTION_NAME).findOneAndUpdate(
-      { _id: new ObjectId(boardId) },
-      { $push: { memberIds: new ObjectId(userId) } },
-      { returnDocument: 'after' }
-    )
+    const result = await GET_DB()
+      .collection(BOARD_COLLECTION_NAME)
+      .findOneAndUpdate(
+        { _id: new ObjectId(boardId) },
+        { $push: { memberIds: new ObjectId(userId) } },
+        { returnDocument: 'after' }
+      )
 
     return result
   } catch (error) {
-    throw new Error(error)
+    throw new Error(error, { cause: error })
   }
 }
 

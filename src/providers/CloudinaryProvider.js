@@ -1,6 +1,7 @@
 import cloudinary from 'cloudinary'
-import streamifier from 'streamifier'
-import { env } from '~/config/environment'
+import { Readable } from 'node:stream'
+
+import { env } from '#src/config/environment.js'
 
 // https://cloudinary.com/blog/node_js_file_upload_to_a_local_server_or_to_the_cloud
 // Cấu hình cho Cloudinary, sử dụng v2 - version 2
@@ -24,7 +25,8 @@ const streamUpload = (fileBuffer, folderName) => {
       }
     )
     // Thực hiện upload bằng cách đẩy buffer vào luồng (stream)
-    streamifier.createReadStream(fileBuffer).pipe(stream)
+    stream.once('error', reject)
+    Readable.from(fileBuffer, { objectMode: false }).pipe(stream)
   })
 }
 

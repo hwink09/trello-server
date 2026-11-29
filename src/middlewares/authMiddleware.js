@@ -1,7 +1,8 @@
 import { StatusCodes } from 'http-status-codes'
-import { JwtProvider } from '~/providers/JwtProvider'
-import { env } from '~/config/environment'
-import ApiError from '~/utils/ApiError'
+
+import { env } from '#src/config/environment.js'
+import { JwtProvider } from '#src/providers/JwtProvider.js'
+import ApiError from '#src/utils/ApiError.js'
 
 // Middleware xác thực người dùng (User) dựa vào accessToken
 const isAuthorized = async (req, res, next) => {

@@ -1,7 +1,8 @@
 import { StatusCodes } from 'http-status-codes'
-import { userService } from '~/services/userService'
 import ms from 'ms'
-import ApiError from '~/utils/ApiError'
+
+import { userService } from '#src/services/userService.js'
+import ApiError from '#src/utils/ApiError.js'
 
 const createNew = async (req, res, next) => {
   try {
@@ -71,7 +72,7 @@ const refreshToken = async (req, res, next) => {
       maxAge: ms('14 days')
     })
     res.status(StatusCodes.OK).json(result)
-  } catch (error) {
+  } catch {
     next(new ApiError(StatusCodes.FORBIDDEN, 'Please Sign In!'))
   }
 }

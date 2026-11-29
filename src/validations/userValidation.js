@@ -1,19 +1,17 @@
-import Joi from 'joi'
-import ApiError from '~/utils/ApiError'
 import { StatusCodes } from 'http-status-codes'
+import Joi from 'joi'
+
+import ApiError from '#src/utils/ApiError.js'
 import {
   EMAIL_RULE,
   EMAIL_RULE_MESSAGE,
   PASSWORD_RULE,
   PASSWORD_RULE_MESSAGE
-} from '~/utils/validators'
+} from '#src/utils/validators.js'
 
 const createNew = async (req, res, next) => {
   const correctCondition = Joi.object({
-    email: Joi.string()
-      .required()
-      .pattern(EMAIL_RULE)
-      .message(EMAIL_RULE_MESSAGE),
+    email: Joi.string().required().pattern(EMAIL_RULE).message(EMAIL_RULE_MESSAGE),
     password: Joi.string()
       .required()
       .pattern(PASSWORD_RULE)
@@ -24,18 +22,13 @@ const createNew = async (req, res, next) => {
     await correctCondition.validateAsync(req.body, { abortEarly: false })
     next()
   } catch (error) {
-    next(
-      new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message)
-    )
+    next(new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message))
   }
 }
 
 const verifyAccount = async (req, res, next) => {
   const correctCondition = Joi.object({
-    email: Joi.string()
-      .required()
-      .pattern(EMAIL_RULE)
-      .message(EMAIL_RULE_MESSAGE),
+    email: Joi.string().required().pattern(EMAIL_RULE).message(EMAIL_RULE_MESSAGE),
     token: Joi.string().required()
   })
 
@@ -43,18 +36,13 @@ const verifyAccount = async (req, res, next) => {
     await correctCondition.validateAsync(req.body, { abortEarly: false })
     next()
   } catch (error) {
-    next(
-      new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message)
-    )
+    next(new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message))
   }
 }
 
 const login = async (req, res, next) => {
   const correctCondition = Joi.object({
-    email: Joi.string()
-      .required()
-      .pattern(EMAIL_RULE)
-      .message(EMAIL_RULE_MESSAGE),
+    email: Joi.string().required().pattern(EMAIL_RULE).message(EMAIL_RULE_MESSAGE),
     password: Joi.string()
       .required()
       .pattern(PASSWORD_RULE)
@@ -65,9 +53,7 @@ const login = async (req, res, next) => {
     await correctCondition.validateAsync(req.body, { abortEarly: false })
     next()
   } catch (error) {
-    next(
-      new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message)
-    )
+    next(new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message))
   }
 }
 
@@ -90,9 +76,7 @@ const update = async (req, res, next) => {
     })
     next()
   } catch (error) {
-    next(
-      new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message)
-    )
+    next(new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message))
   }
 }
 

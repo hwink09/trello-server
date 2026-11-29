@@ -1,7 +1,8 @@
-import { WHITELIST_DOMAINS } from '~/utils/constants'
-import { env } from '~/config/environment'
 import { StatusCodes } from 'http-status-codes'
-import ApiError from '~/utils/ApiError'
+
+import { env } from '#src/config/environment.js'
+import ApiError from '#src/utils/ApiError.js'
+import { WHITELIST_DOMAINS } from '#src/utils/constants.js'
 
 export const corsOptions = {
   origin: function (origin, callback) {
@@ -18,7 +19,7 @@ export const corsOptions = {
     // Kiểm tra xem origin có phải là domain được chấp nhận hay không
     // Normalize origin by removing trailing slash for comparison
     const normalizedOrigin = origin.endsWith('/') ? origin.slice(0, -1) : origin
-    const isAllowed = WHITELIST_DOMAINS.some(domain => {
+    const isAllowed = WHITELIST_DOMAINS.some((domain) => {
       const normalizedDomain = domain.endsWith('/') ? domain.slice(0, -1) : domain
       return normalizedDomain === normalizedOrigin
     })

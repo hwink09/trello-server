@@ -1,4 +1,4 @@
-import { pick } from 'lodash'
+import lodash from 'lodash'
 
 // Simple method to Convert a String to Slug
 export const slugify = (val) => {
@@ -16,7 +16,7 @@ export const slugify = (val) => {
 // Lấy một vài dữ liệu cụ thể trong user để tránh trả về những dữ liệu nhạy cảm như hash password
 export const pickUser = (user) => {
   if (!user) return {}
-  return pick(user, [
+  return lodash.pick(user, [
     '_id',
     'email',
     'username',

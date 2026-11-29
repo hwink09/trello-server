@@ -1,6 +1,7 @@
-import Joi from 'joi'
 import { StatusCodes } from 'http-status-codes'
-import ApiError from '~/utils/ApiError'
+import Joi from 'joi'
+
+import ApiError from '#src/utils/ApiError.js'
 
 const createNewBoardInvitation = async (req, res, next) => {
   const correctCondition = Joi.object({

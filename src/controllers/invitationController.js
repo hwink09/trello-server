@@ -1,5 +1,6 @@
 import { StatusCodes } from 'http-status-codes'
-import { invitationService } from '~/services/invitationService'
+
+import { invitationService } from '#src/services/invitationService.js'
 
 const createNewBoardInvitation = async (req, res, next) => {
   try {

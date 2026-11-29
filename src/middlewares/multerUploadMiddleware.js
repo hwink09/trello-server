@@ -1,10 +1,11 @@
 import { StatusCodes } from 'http-status-codes'
 import multer from 'multer'
-import ApiError from '~/utils/ApiError'
+
+import ApiError from '#src/utils/ApiError.js'
 import {
   LIMIT_COMMON_FILE_SIZE,
   ALLOW_COMMON_FILE_TYPES
-} from '~/utils/validators'
+} from '#src/utils/validators.js'
 
 // Function kiểm tra loại nào được chấp nhận
 const customFileFilter = (req, file, callback) => {

@@ -1,11 +1,12 @@
 /* eslint-disable no-useless-catch */
 import { StatusCodes } from 'http-status-codes'
-import ApiError from '~/utils/ApiError'
-import { userModel } from '~/models/userModel'
-import { boardModel } from '~/models/boardModel'
-import { invitationModel } from '~/models/invitationModel'
-import { INVITATION_TYPES, BOARD_INVITATION_STATUS } from '~/utils/constants'
-import { pickUser } from '~/utils/formatters'
+
+import { boardModel } from '#src/models/boardModel.js'
+import { invitationModel } from '#src/models/invitationModel.js'
+import { userModel } from '#src/models/userModel.js'
+import ApiError from '#src/utils/ApiError.js'
+import { BOARD_INVITATION_STATUS, INVITATION_TYPES } from '#src/utils/constants.js'
+import { pickUser } from '#src/utils/formatters.js'
 
 const createNewBoardInvitation = async (reqBody, inviterId) => {
   try {
@@ -18,7 +19,10 @@ const createNewBoardInvitation = async (reqBody, inviterId) => {
 
     // Nếu không tồn tại 1 trong 3 thì cứ reject
     if (!inviter || !board || !invitee) {
-      throw new ApiError(StatusCodes.NOT_FOUND, 'Inviter, Invitee or Board not found.')
+      throw new ApiError(
+        StatusCodes.NOT_FOUND,
+        'Inviter, Invitee or Board not found.'
+      )
     }
 
     // Tạo data để lưu vào db
@@ -34,8 +38,11 @@ const createNewBoardInvitation = async (reqBody, inviterId) => {
     }
 
     // Gọi sang Model để lưu vào db
-    const createdInvitation = await invitationModel.createNewBoardInvitation(newInvitationData)
-    const getInvitation = await invitationModel.findOneById(createdInvitation.insertedId)
+    const createdInvitation =
+      await invitationModel.createNewBoardInvitation(newInvitationData)
+    const getInvitation = await invitationModel.findOneById(
+      createdInvitation.insertedId
+    )
 
     // Ngoài thông tin của cái board invitation mới tạo thì trả về đủ luôn cái board, inviter, invitee có FE xử lí
     const resInvitation = {
@@ -44,7 +51,9 @@ const createNewBoardInvitation = async (reqBody, inviterId) => {
       invitee: pickUser(invitee)
     }
     return resInvitation
-  } catch (error) { throw error }
+  } catch (error) {
+    throw error
+  }
 }
 
 const getInvitations = async (userId) => {
@@ -52,7 +61,7 @@ const getInvitations = async (userId) => {
     const getInvitations = await invitationModel.findByUser(userId)
 
     // Vì các dữ liệu inviter, invitee, board đang là giá trị mảng 1 phần tử nếu lấy ra được nên biến đổi nó thành Json Object luôn cho FE dễ dùng
-    const resInvitations = getInvitations.map(i => ({
+    const resInvitations = getInvitations.map((i) => ({
       ...i,
       inviter: i.inviter[0] || {},
       invitee: i.invitee[0] || {},
@@ -60,14 +69,17 @@ const getInvitations = async (userId) => {
     }))
 
     return resInvitations
-  } catch (error) { throw error }
+  } catch (error) {
+    throw error
+  }
 }
 
 const updateBoardInvitation = async (invitationId, userId, status) => {
   try {
     // Tìm invitation theo id
     const getInvitation = await invitationModel.findOneById(invitationId)
-    if (!getInvitation) throw new ApiError(StatusCodes.NOT_FOUND, 'Invitation not found.')
+    if (!getInvitation)
+      throw new ApiError(StatusCodes.NOT_FOUND, 'Invitation not found.')
 
     // Có invitation rồi thì lấy full thông tin của board
     const boardId = getInvitation.boardInvitation.boardId
@@ -76,9 +88,18 @@ const updateBoardInvitation = async (invitationId, userId, status) => {
 
     // Kiểm tra xem status code là ACCEPTED join board mà cái thằng user (invitee) đã là owner hoặc member của board rồi thì trả về thông báo lỗi
     // NOTE: 2 mảng memberIds và ownerIds đều là mảng các ObjectId nên khi so sánh với userId (string) thì phải chuyển sang String hết
-    const boardOwnerAndMemberIds = [...getBoard.ownerIds, ...getBoard.memberIds].toString()
-    if (status === BOARD_INVITATION_STATUS.ACCEPTED && boardOwnerAndMemberIds.includes(userId)) {
-      throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'You are already a member of this board.')
+    const boardOwnerAndMemberIds = [
+      ...getBoard.ownerIds,
+      ...getBoard.memberIds
+    ].toString()
+    if (
+      status === BOARD_INVITATION_STATUS.ACCEPTED &&
+      boardOwnerAndMemberIds.includes(userId)
+    ) {
+      throw new ApiError(
+        StatusCodes.NOT_ACCEPTABLE,
+        'You are already a member of this board.'
+      )
     }
 
     // Tạo dữ liệu để update  bản ghi invitation
@@ -92,13 +113,16 @@ const updateBoardInvitation = async (invitationId, userId, status) => {
     // B1: Cập nhật lại status cho invitation
     const updatedInvitation = await invitationModel.update(invitationId, updateData)
     // B2: Nếu chấp nhận lời mời thì thêm user vào memberIds của board
-    if (updatedInvitation.boardInvitation.status === BOARD_INVITATION_STATUS.ACCEPTED) {
+    if (
+      updatedInvitation.boardInvitation.status === BOARD_INVITATION_STATUS.ACCEPTED
+    ) {
       await boardModel.pushMembersIds(boardId, userId)
     }
 
     return updatedInvitation
-  } catch (error) { throw error }
-
+  } catch (error) {
+    throw error
+  }
 }
 
 export const invitationService = {
