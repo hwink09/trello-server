@@ -17,46 +17,36 @@ import { authenticateInvitationSockets } from '#src/sockets/inviteUserToBoardSoc
 
 const START_SERVER = async () => {
   const app = express()
-  // Preserve nested query parameters such as q[title] for board search.
+  // Hỗ trợ query lồng nhau như q[title] khi tìm board.
   app.set('query parser', 'extended')
-  // Fix cache from disk của Express
+
+  // Tắt cache cho các phản hồi API.
   app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store')
     next()
   })
 
-  // Cấu hình cookie-parser
   app.use(cookieParser())
-
-  // Xử lí CORS
   app.use(cors(corsOptions))
-
-  // Enable req.body json data
   app.use(express.json())
   app.use((req, res, next) => {
     req.body ??= {}
     next()
   })
 
-  // use API V1
   app.use('/v1', APIs_V1)
-
-  // Middleware xử lí lỗi tập trung
   app.use(errorHandlingMiddleware)
 
-  // Tạo HTTP server từ Express app để tích hợp với Socket.io
+  // Dùng chung HTTP server cho Express và Socket.IO.
   const server = createServer(app)
-
-  // Khởi tạo biến io với server và cors configuration cho Socket.IO
   const io = new Server(server, {
     cors: corsOptions,
-    // WebSocket cũng cần kiểm tra Origin vì trình duyệt không áp dụng CORS cho handshake của nó.
+    // Kiểm tra Origin cho cả kết nối WebSocket.
     allowRequest: (req, callback) => corsOptions.origin(req.headers.origin, (error, allowed) => {
       callback(null, !error && allowed)
     }),
-    // Cho phép cả polling và websocket transports
     transports: ['polling', 'websocket'],
-    // Tăng timeout cho Render free tier (có thể sleep)
+    // Tăng thời gian chờ khi Render tạm ngưng dịch vụ.
     pingTimeout: 60000,
     pingInterval: 25000
   })
@@ -65,17 +55,13 @@ const START_SERVER = async () => {
   app.locals.io = io
 
   const listening = once(server, 'listening')
-  // Môi trường production (cụ thể hiện tại support Render.com)
   if (env.BUILD_MODE === 'production') {
-    // Dùng server.listen thay vì app.listen vì lúc này server đẫ bao gồm eexpress app + socket.io
     server.listen(env.PORT, () => {
       console.log(
-        `3. Production: Hello ${env.AUTHOR}, Back-end Server is running successfully at Port: ${process.env.PORT}`
+        `3. Production: Hello ${env.AUTHOR}, Back-end Server is running successfully at Port: ${env.PORT}`
       )
     })
   } else {
-    // Môi trường local dev
-    // Dùng server.listen thay vì app.listen vì lúc này server đẫ bao gồm eexpress app + socket.io
     server.listen(env.LOCAL_DEV_APP_PORT, env.LOCAL_DEV_APP_HOST, () => {
       console.log(
         `3. Local DEV: Hello ${env.AUTHOR}, Back-end Server is running successfully at Host ${env.LOCAL_DEV_APP_HOST} and Port: ${env.LOCAL_DEV_APP_PORT}`
@@ -85,25 +71,30 @@ const START_SERVER = async () => {
 
   await listening
   let shuttingDown = false
+
+  // Đóng Socket.IO và HTTP trước khi ngắt kết nối MongoDB.
   const shutdown = async (exitCode) => {
     if (shuttingDown) return
     shuttingDown = true
     process.exitCode = exitCode
     console.log('4. Server is shutting down...')
+
+    // Giữ tiến trình hoạt động cho đến khi dọn dẹp xong hoặc hết hạn.
     const timeout = setTimeout(() => {
       console.error('Server shutdown timed out.')
       process.exit(1)
-    }, 10000).unref()
+    }, 10_000)
 
     try {
-      await io.close()
-    } finally {
       try {
+        // Socket.IO cũng đóng HTTP server và chờ các request đang xử lý.
+        await io.close()
+      } finally {
         await CLOSE_DB()
         console.log('5. Disconnected from MongoDB.')
-      } finally {
-        clearTimeout(timeout)
       }
+    } finally {
+      clearTimeout(timeout)
     }
   }
 
@@ -118,7 +109,7 @@ const START_SERVER = async () => {
   }
 }
 
-// chỉ khi kết nối đến db thành công thì mới start server back-end lên
+// Kết nối MongoDB và chuẩn bị index trước khi nhận request.
 try {
   console.log('1. Connecting to MongoDB Atlas...')
   await CONNECT_DB()
