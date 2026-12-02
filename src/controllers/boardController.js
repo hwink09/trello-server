@@ -2,60 +2,47 @@ import { StatusCodes } from 'http-status-codes'
 
 import { boardService } from '#src/services/boardService.js'
 
-const createNew = async (req, res, next) => {
-  try {
-    const userId = req.jwtDecoded._id
-    const createdBoard = await boardService.createNew(userId, req.body)
-    res.status(StatusCodes.CREATED).json(createdBoard)
-  } catch (error) {
-    next(error)
-  }
+// Tạo board mới
+const createNew = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const createdBoard = await boardService.createNew(userId, req.body)
+
+  res.status(StatusCodes.CREATED).json(createdBoard)
 }
 
-const getBoards = async (req, res, next) => {
-  try {
-    const userId = req.jwtDecoded._id
-    // page và itemPerPage sẽ được truyền vào từ query url phía FE nên BE lấy thông qua req.query
-    const { page, itemsPerPage, q } = req.query
-    const queryFilter = q
-    const result = await boardService.getBoards(userId, page, itemsPerPage, queryFilter)
+// Lấy danh sách board của người dùng
+const getBoards = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const { page, itemsPerPage, queryFilter } = res.locals.boardSearch
+  const result = await boardService.getBoards(userId, page, itemsPerPage, queryFilter)
 
-    res.status(StatusCodes.OK).json(result)
-  } catch (error) {
-    next(error)
-  }
+  res.status(StatusCodes.OK).json(result)
 }
 
-const getDetails = async (req, res, next) => {
-  try {
-    const userId = req.jwtDecoded._id
-    const boardId = req.params.id
-    const board = await boardService.getDetails(userId, boardId)
+// Lấy chi tiết board
+const getDetails = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const { id: boardId } = req.params
+  const board = await boardService.getDetails(userId, boardId)
 
-    res.status(StatusCodes.OK).json(board)
-  } catch (error) {
-    next(error)
-  }
+  res.status(StatusCodes.OK).json(board)
 }
 
-const update = async (req, res, next) => {
-  try {
-    const boardId = req.params.id
-    const updatedBoard = await boardService.update(boardId, req.body)
+// Cập nhật thông tin board
+const update = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const { id: boardId } = req.params
+  const updatedBoard = await boardService.update(userId, boardId, req.body)
 
-    res.status(StatusCodes.OK).json(updatedBoard)
-  } catch (error) {
-    next(error)
-  }
+  res.status(StatusCodes.OK).json(updatedBoard)
 }
 
-const moveCardToDifferentColumn = async (req, res, next) => {
-  try {
-    const result = await boardService.moveCardToDifferentColumn(req.body)
-    res.status(StatusCodes.OK).json(result)
-  } catch (error) {
-    next(error)
-  }
+// Di chuyển card giữa hai column
+const moveCardToDifferentColumn = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const result = await boardService.moveCardToDifferentColumn(userId, req.body)
+
+  res.status(StatusCodes.OK).json(result)
 }
 
 export const boardController = {

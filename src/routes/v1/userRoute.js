@@ -1,26 +1,33 @@
 import express from 'express'
 
-import { userValidation } from '#src/validations/userValidation.js'
 import { userController } from '#src/controllers/userController.js'
 import { authMiddleware } from '#src/middlewares/authMiddleware.js'
 import { multerUploadMiddleware } from '#src/middlewares/multerUploadMiddleware.js'
+import { userValidation } from '#src/validations/userValidation.js'
 
 const Router = express.Router()
 
-Router.route('/register').post(
-  userValidation.createNew,
-  userController.createNew
-)
+// Đăng ký tài khoản
+Router.post('/register', userValidation.createNew, userController.createNew)
 
-Router.route('/verify').put(userValidation.verifyAccount, userController.verifyAccount)
+// Xác minh email đăng ký
+Router.put('/verify', userValidation.verifyAccount, userController.verifyAccount)
 
-Router.route('/login').post(userValidation.login, userController.login)
+// Đăng nhập
+Router.post('/login', userValidation.login, userController.login)
 
-Router.route('/logout').delete(userController.logout)
+// Đăng xuất
+Router.delete('/logout', userController.logout)
 
-Router.route('/refresh_token').get(userController.refreshToken)
+// Làm mới access token
+Router.get('/refresh_token', userController.refreshToken)
 
-Router.route('/update').put(
+// Lấy thông tin phiên hiện tại
+Router.get('/me', authMiddleware.isAuthorized, userController.getSession)
+
+// Cập nhật hồ sơ, ảnh đại diện hoặc mật khẩu
+Router.put(
+  '/update',
   authMiddleware.isAuthorized,
   multerUploadMiddleware.upload.single('avatar'),
   userValidation.update,

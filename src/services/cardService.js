@@ -1,66 +1,75 @@
-/* eslint-disable no-useless-catch */
+import { StatusCodes } from 'http-status-codes'
+
+import { WITH_TRANSACTION } from '#src/config/mongodb.js'
 import { cardModel } from '#src/models/cardModel.js'
 import { columnModel } from '#src/models/columnModel.js'
 import { CloudinaryProvider } from '#src/providers/CloudinaryProvider.js'
+import { boardService } from '#src/services/boardService.js'
+import { userService } from '#src/services/userService.js'
+import ApiError from '#src/utils/ApiError.js'
 
-const createNew = async (reqBody) => {
-  try {
-    const newCard = {
-      ...reqBody
-    }
+// Tìm card đang tồn tại theo ID
+const requireCard = async (cardId, session) => {
+  const card = await cardModel.findOneById(cardId, session)
+  if (!card) throw new ApiError(StatusCodes.NOT_FOUND, 'Card not found')
+  return card
+}
 
-    const createdCard = await cardModel.createNew(newCard)
-    const getNewCard = await cardModel.findOneById(createdCard.insertedId)
-
-    if (getNewCard) {
-      // Cập nhật mảng cardOrderIds trong collection columns
-      await columnModel.pushCardOrderIds(getNewCard)
-    }
-
-    return getNewCard
-  } catch (error) {
-    throw error
+// Tạo card và thêm vào thứ tự của column
+const createNew = (userId, reqBody) => WITH_TRANSACTION(async (session) => {
+  const column = await columnModel.findOneById(reqBody.columnId, session)
+  if (!column || !column.boardId.equals(reqBody.boardId)) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Column not found on this board.')
   }
+  await boardService.requireBoardAccess(userId, column.boardId, session)
+
+  const { insertedId } = await cardModel.createNew(reqBody, session)
+  const card = await requireCard(insertedId, session)
+  await columnModel.pushCardOrderIds(card, session)
+  return card
+})
+
+// Cập nhật nội dung, ảnh bìa, bình luận hoặc thành viên của card
+const update = async (userId, cardId, reqBody, coverBuffer) => {
+  const card = await requireCard(cardId)
+  const board = await boardService.requireBoardAccess(userId, card.boardId)
+  const { commentToAdd, incomingMemberInfo } = reqBody
+  let updatedCard
+
+  if (coverBuffer) {
+    const { secure_url: cover } = await CloudinaryProvider.streamUpload(coverBuffer, 'card_covers')
+    updatedCard = await cardModel.update(cardId, { cover, updatedAt: Date.now() })
+  } else if (commentToAdd) {
+    // Lấy danh tính và thông tin hiển thị của tác giả từ tài khoản đã xác thực.
+    const user = await userService.getSession(userId)
+    updatedCard = await cardModel.unshiftNewComment(cardId, {
+      content: commentToAdd.content,
+      commentedAt: Date.now(),
+      userId,
+      userEmail: user.email,
+      userAvatar: user.avatar,
+      userDisplayName: user.displayName
+    })
+  } else if (incomingMemberInfo) {
+    if (![...board.ownerIds, ...board.memberIds].some((id) => id.equals(incomingMemberInfo.userId))) {
+      throw new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, 'Card members must belong to the board.')
+    }
+    updatedCard = await cardModel.updateMembers(cardId, incomingMemberInfo)
+  } else {
+    updatedCard = await cardModel.update(cardId, { ...reqBody, updatedAt: Date.now() })
+  }
+
+  if (!updatedCard) throw new ApiError(StatusCodes.NOT_FOUND, 'Card not found')
+  return updatedCard
 }
 
-const update = async (cardId, reqBody, cardCoverFile, userInfo) => {
-  try {
-    const updateData = {
-      ...reqBody,
-      updatedAt: Date.now()
-    }
+// Xóa card và gỡ ID khỏi thứ tự của column
+const deleteItem = (userId, cardId) => WITH_TRANSACTION(async (session) => {
+  const card = await requireCard(cardId, session)
+  await boardService.requireBoardAccess(userId, card.boardId, session)
+  await cardModel.deleteOneById(cardId, session)
+  await columnModel.pullCardOrderId(card.columnId, card._id, session)
+  return { deleteResult: 'Card deleted successfully!' }
+})
 
-    let updatedCard = {}
-    if (cardCoverFile) {
-      const uploadResult = await CloudinaryProvider.streamUpload(
-        cardCoverFile.buffer,
-        'card_covers'
-      )
-      updatedCard = await cardModel.update(cardId, {
-        cover: uploadResult.secure_url
-      })
-    } else if (updateData.commentToAdd) {
-      // Tạo dữ liệu comment để thêm vào DB, cần bổ sung thêm những field cần thiết
-      const commentData = {
-        ...updateData.commentToAdd,
-        commentedAt: Date.now(),
-        userId: userInfo._id,
-        userEmail: userInfo.email
-      }
-      updatedCard = await cardModel.unshiftNewComment(cardId, commentData)
-    } else if (updateData.incomingMemberInfo) {
-      // Trường hợp add hoặc remove member khỏi card
-      updatedCard = await cardModel.updateMembers(cardId, updateData.incomingMemberInfo)
-    }
-    else {
-      updatedCard = await cardModel.update(cardId, updateData)
-    }
-
-    return updatedCard
-  } catch (error) { throw error }
-}
-
-export const cardService = {
-  createNew,
-  update
-}
+export const cardService = { createNew, update, deleteItem }

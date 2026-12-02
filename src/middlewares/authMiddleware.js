@@ -4,38 +4,19 @@ import { env } from '#src/config/environment.js'
 import { JwtProvider } from '#src/providers/JwtProvider.js'
 import ApiError from '#src/utils/ApiError.js'
 
-// Middleware xác thực người dùng (User) dựa vào accessToken
-const isAuthorized = async (req, res, next) => {
-  // lấy accessToken từ request cookies phía client - withCredentials trong file authorizeAxios
-  const clientAccessToken = req.cookies?.accessToken
-  if (!clientAccessToken) {
-    next(
-      new ApiError(StatusCodes.UNAUTHORIZED, 'Unauthorized! No token provided')
-    )
-    return
-  }
+const verifyAccessToken = (token) => JwtProvider.verifyToken(token, env.ACCESS_TOKEN_SECRET_SIGNATURE, 'access')
 
+// 410 phân biệt access token hết hạn để Axios có thể refresh; token thiếu hoặc không hợp lệ trả 401.
+const isAuthorized = (req, res, next) => {
   try {
-    // 1. Giải mã token xem có hợp lệ không
-    const accessTokenDecoded = await JwtProvider.verifyToken(
-      clientAccessToken,
-      env.ACCESS_TOKEN_SECRET_SIGNATURE
-    )
-    // 2. Quan trọng: Nếu token hợp lệ thì lưu thông tin giải mã được vào req.jwtDecoded, để sử dụng cho các tầng xử lí bên dưới
-    req.jwtDecoded = accessTokenDecoded
-    // 3. Cho phép request tiếp tục
+    req.jwtDecoded = verifyAccessToken(req.cookies?.accessToken)
     next()
   } catch (error) {
-    // Nếu accessToken hết hạn(expired) ... thì trả về lỗi cho FE gọi API refreshToken
-    if (error?.message?.includes('jwt expired')) {
-      next(new ApiError(StatusCodes.GONE, 'Unauthorized! Token expired. Please refresh token'))
-      return
+    if (error.name === 'TokenExpiredError') {
+      return next(new ApiError(StatusCodes.GONE, 'Session token expired. Please refresh your session.'))
     }
-    // Nếu accessToken không hợp lệ bất kì điều gì khác vụ hết hạn thì cứ trả về 401 cho FE gọi API signout
-    next(new ApiError(StatusCodes.UNAUTHORIZED, 'Unauthorized!'))
+    next(new ApiError(StatusCodes.UNAUTHORIZED, 'Please sign in.'))
   }
 }
 
-export const authMiddleware = {
-  isAuthorized
-}
+export const authMiddleware = { isAuthorized, verifyAccessToken }

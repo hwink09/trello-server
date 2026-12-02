@@ -1,4 +1,3 @@
-/* eslint-disable no-useless-catch */
 import { randomUUID } from 'node:crypto'
 
 import bcryptjs from 'bcryptjs'
@@ -14,8 +13,8 @@ import ApiError from '#src/utils/ApiError.js'
 import { WEBSITE_DOMAIN } from '#src/utils/constants.js'
 import { pickUser } from '#src/utils/formatters.js'
 
-const createNew = async (reqBody) => {
-  const { email, password } = reqBody
+// Đăng ký tài khoản và gửi email xác minh
+const createNew = async ({ email, password }) => {
   if (await userModel.findOneByEmail(email)) {
     throw new ApiError(StatusCodes.CONFLICT, 'Email already exist!')
   }
@@ -51,6 +50,7 @@ const createNew = async (reqBody) => {
   try {
     await sendMailProvider.sendMail(email, customSubject, htmlContent)
   } catch (error) {
+    // Chỉ thu hồi đúng bản ghi đăng ký vẫn chưa kích hoạt.
     try {
       await userModel.deleteUnverified(createdUser._id, verifyToken)
     } catch (cleanupError) {
@@ -66,8 +66,8 @@ const createNew = async (reqBody) => {
   return pickUser(createdUser)
 }
 
-const verifyAccount = async (reqBody) => {
-  const { email, token } = reqBody
+// Kích hoạt tài khoản bằng mã xác minh email
+const verifyAccount = async ({ email, token }) => {
   const updatedUser = await userModel.activate(email, token)
   if (updatedUser) return pickUser(updatedUser)
 
@@ -77,121 +77,91 @@ const verifyAccount = async (reqBody) => {
   throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Verification token is invalid!')
 }
 
-const login = async (reqBody) => {
-  try {
-    // Query user trong DB
-    const existUser = await userModel.findOneByEmail(reqBody.email)
+// Xác thực tài khoản và phát hành token cho phiên đăng nhập
+const login = async ({ email, password }) => {
+  const user = await userModel.findOneByEmail(email)
+  if (!user) throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
+  if (!user.isActive || user._destroy) {
+    throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account is not active!')
+  }
+  if (!bcryptjs.compareSync(password, user.password)) {
+    throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Your email or password is incorrect!')
+  }
 
-    // Các bước kiểm tra cần thiết
-    if (!existUser) throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
-    if (!existUser.isActive)
-      throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account is not active!')
-    if (!bcryptjs.compareSync(reqBody.password, existUser.password)) {
-      throw new ApiError(
-        StatusCodes.NOT_ACCEPTABLE,
-        'Your email or password is incorrect!'
-      )
-    }
+  // Hai token có mục đích và thời hạn riêng.
+  const userInfo = { _id: user._id, email: user.email }
+  const accessToken = await JwtProvider.generateToken(
+    { ...userInfo, purpose: 'access' },
+    env.ACCESS_TOKEN_SECRET_SIGNATURE,
+    env.ACCESS_TOKEN_LIFE
+  )
 
-    /**
-     * Nếu mọi thứ ok thì bắt đầu tạo tokens đăng nhập để trả về cho phía FE
-     */
-    // Tạo thông tin để đính kèm trong JWT Token bao gồm _id và email của user
-    const userInfo = {
-      _id: existUser._id,
-      email: existUser.email
-    }
-    // Tạo ra 2 loại token, accessToken và refreshToken để trả về phía FE
-    const accessToken = await JwtProvider.generateToken(
-      userInfo,
-      env.ACCESS_TOKEN_SECRET_SIGNATURE,
-      env.ACCESS_TOKEN_LIFE
-    )
-
-    const refreshToken = await JwtProvider.generateToken(
-      userInfo,
-      env.REFRESH_TOKEN_SECRET_SIGNATURE,
-      env.REFRESH_TOKEN_LIFE
-    )
-    // Trả về thông tin của user kèm theo 2 cái token vừa tạo ra
-    return {
-      accessToken,
-      refreshToken,
-      ...pickUser(existUser)
-    }
-  } catch (error) {
-    throw error
+  const refreshToken = await JwtProvider.generateToken(
+    { ...userInfo, purpose: 'refresh' },
+    env.REFRESH_TOKEN_SECRET_SIGNATURE,
+    env.REFRESH_TOKEN_LIFE
+  )
+  return {
+    accessToken,
+    refreshToken,
+    ...pickUser(user)
   }
 }
 
+// Lấy thông tin phiên của tài khoản đang hoạt động
+const getSession = async (userId) => {
+  const user = await userModel.findOneById(userId)
+  if (!user?.isActive || user._destroy) {
+    throw new ApiError(StatusCodes.UNAUTHORIZED, 'Please sign in.')
+  }
+  return pickUser(user)
+}
+
+// Cấp access token mới trong thời hạn còn lại của phiên
 const refreshToken = async (clientRefreshToken) => {
+  let claims
   try {
-    // verify (giải mã) cái refresh token xem có hợp lệ không
-    const refreshTokenDecoded = await JwtProvider.verifyToken(
-      clientRefreshToken,
-      env.REFRESH_TOKEN_SECRET_SIGNATURE
-    )
-
-    // Vì chỉ lưu những thông tin unique và cố định user trong token rồi => có thể lấy luôn từ decoded ra, tiết kiệm query vào DB để lấy data mới
-    const userInfo = {
-      _id: refreshTokenDecoded._id,
-      email: refreshTokenDecoded.email
-    }
-
-    // Tạo accessToken mới
-    const accessToken = await JwtProvider.generateToken(
-      userInfo,
-      env.ACCESS_TOKEN_SECRET_SIGNATURE,
-      env.ACCESS_TOKEN_LIFE
-    )
-
-    return { accessToken }
-  } catch (error) {
-    throw error
+    claims = JwtProvider.verifyToken(clientRefreshToken, env.REFRESH_TOKEN_SECRET_SIGNATURE, 'refresh')
+  } catch {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'Your session expired. Please sign in.')
   }
+
+  const user = await userModel.findOneById(claims._id)
+  const remainingMs = claims.exp * 1000 - Date.now()
+  if (!user?.isActive || user._destroy || remainingMs <= 0) {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'Your session expired. Please sign in.')
+  }
+  const accessToken = await JwtProvider.generateToken(
+    { _id: user._id, email: user.email, purpose: 'access' },
+    env.ACCESS_TOKEN_SECRET_SIGNATURE,
+    env.ACCESS_TOKEN_LIFE
+  )
+  return { accessToken, remainingMs }
 }
 
-const update = async (userId, reqBody, userAvatarFile) => {
-  try {
-    // Query user trong DB và kiểm tra cho chắc chắn
-    const existUser = await userModel.findOneById(userId)
-    if (!existUser) throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
-    if (!existUser.isActive)
-      throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account is not active!')
-
-    // Khởi tạo kết quả updated User ban đầu là empty
-    let updatedUser = {}
-    // Trường hợp change password
-    if (reqBody.current_password && reqBody.new_password) {
-      // Kiểm tra current_password có đúng không
-      if (!bcryptjs.compareSync(reqBody.current_password, existUser.password)) {
-        throw new ApiError(
-          StatusCodes.NOT_ACCEPTABLE,
-          'Your current password is incorrect!'
-        )
-      }
-      // Nếu current_password đúng thì mới cho phép update
-      updatedUser = await userModel.update(userId, {
-        password: bcryptjs.hashSync(reqBody.new_password, 8)
-      })
-    } else if (userAvatarFile) {
-      // Trường hợp update file lên Cloud Storage, cụ thể Cloudinary
-      const uploadResult = await CloudinaryProvider.streamUpload(
-        userAvatarFile.buffer,
-        'avatar_users'
-      )
-      // Lưu lại URL (secure_url) trả về từ Cloudinary vào database
-      updatedUser = await userModel.update(userId, {
-        avatar: uploadResult.secure_url
-      })
-    } else {
-      // Trường hợp update thông tin đơn thuần
-      updatedUser = await userModel.update(userId, reqBody)
-    }
-    return pickUser(updatedUser)
-  } catch (error) {
-    throw error
+// Cập nhật mật khẩu, ảnh đại diện hoặc tên hiển thị
+const update = async (userId, reqBody, avatarBuffer) => {
+  const user = await userModel.findOneById(userId)
+  if (!user) throw new ApiError(StatusCodes.NOT_FOUND, 'Account not found!')
+  if (!user.isActive) {
+    throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account is not active!')
   }
+
+  const { current_password: currentPassword, new_password: newPassword, displayName } = reqBody
+  if (currentPassword && newPassword) {
+    if (!bcryptjs.compareSync(currentPassword, user.password)) {
+      throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Your current password is incorrect!')
+    }
+    const password = bcryptjs.hashSync(newPassword, 8)
+    return pickUser(await userModel.update(userId, { password }))
+  }
+
+  if (avatarBuffer) {
+    const { secure_url: avatar } = await CloudinaryProvider.streamUpload(avatarBuffer, 'avatar_users')
+    return pickUser(await userModel.update(userId, { avatar }))
+  }
+
+  return pickUser(await userModel.update(userId, { displayName }))
 }
 
 export const userService = {
@@ -199,5 +169,6 @@ export const userService = {
   verifyAccount,
   login,
   refreshToken,
+  getSession,
   update
 }

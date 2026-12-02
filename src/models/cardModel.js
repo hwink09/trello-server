@@ -55,67 +55,51 @@ const validateBeforeCreate = async (data) => {
   })
 }
 
-const createNew = async (data) => {
-  try {
-    const validData = await validateBeforeCreate(data)
-    const newCardToAdd = {
-      ...validData,
-      boardId: new ObjectId(validData.boardId),
-      columnId: new ObjectId(validData.columnId)
-    }
-
-    return await GET_DB().collection(CARD_COLLECTION_NAME).insertOne(newCardToAdd)
-  } catch (error) {
-    throw new Error(error, { cause: error })
+const createNew = async (data, session) => {
+  const validData = await validateBeforeCreate(data)
+  const newCardToAdd = {
+    ...validData,
+    boardId: new ObjectId(validData.boardId),
+    columnId: new ObjectId(validData.columnId)
   }
+
+  return await GET_DB().collection(CARD_COLLECTION_NAME).insertOne(newCardToAdd, { session })
 }
 
-const findOneById = async (cardId) => {
-  try {
-    return await GET_DB()
-      .collection(CARD_COLLECTION_NAME)
-      .findOne({
-        _id: new ObjectId(cardId)
-      })
-  } catch (error) {
-    throw new Error(error, { cause: error })
-  }
+const findOneById = async (cardId, session) => {
+  return await GET_DB()
+    .collection(CARD_COLLECTION_NAME)
+    .findOne({
+      _id: new ObjectId(cardId), _destroy: false
+    }, { session })
 }
 
-const update = async (cardId, updateData) => {
-  try {
-    // Lọc những cái field mà chúng ta không cho phép cập nhật linh tinh
-    Object.keys(updateData).forEach((fieldName) => {
-      if (INVALID_UPDATE_FIELDS.includes(fieldName)) delete updateData[fieldName]
-    })
+const update = async (cardId, updateData, session) => {
+  // Lọc những cái field mà chúng ta không cho phép cập nhật linh tinh
+  Object.keys(updateData).forEach((fieldName) => {
+    if (INVALID_UPDATE_FIELDS.includes(fieldName)) delete updateData[fieldName]
+  })
 
-    // Đối với những dữ liệu liên quan đến ObjectId, biến đổi ở đây
-    if (updateData.columnId) updateData.columnId = new ObjectId(updateData.columnId)
+  // Đối với những dữ liệu liên quan đến ObjectId, biến đổi ở đây
+  if (updateData.columnId) updateData.columnId = new ObjectId(updateData.columnId)
 
-    const result = await GET_DB()
-      .collection(CARD_COLLECTION_NAME)
-      .findOneAndUpdate(
-        { _id: new ObjectId(cardId) },
-        { $set: updateData },
-        { returnDocument: 'after' }
-      )
+  const result = await GET_DB()
+    .collection(CARD_COLLECTION_NAME)
+    .findOneAndUpdate(
+      { _id: new ObjectId(cardId) },
+      { $set: updateData },
+      { returnDocument: 'after', session }
+    )
 
-    return result
-  } catch (error) {
-    throw new Error(error, { cause: error })
-  }
+  return result
 }
 
-const deleteManyByColumnId = async (columnId) => {
-  try {
-    return await GET_DB()
-      .collection(CARD_COLLECTION_NAME)
-      .deleteMany({
-        _id: new ObjectId(columnId)
-      })
-  } catch (error) {
-    throw new Error(error, { cause: error })
-  }
+const deleteManyByColumnId = async (columnId, session) => {
+  return await GET_DB()
+    .collection(CARD_COLLECTION_NAME)
+    .deleteMany({
+      columnId: new ObjectId(columnId)
+    }, { session })
 }
 
 /**
@@ -125,51 +109,55 @@ const deleteManyByColumnId = async (columnId) => {
  */
 
 const unshiftNewComment = async (cardId, commentData) => {
-  try {
-    const result = await GET_DB()
-      .collection(CARD_COLLECTION_NAME)
-      .findOneAndUpdate(
-        { _id: new ObjectId(cardId) },
-        { $push: { comments: { $each: [commentData], $position: 0 } } },
-        { returnDocument: 'after' }
-      )
-    return result
-  } catch (error) {
-    throw new Error(error, { cause: error })
-  }
+  const result = await GET_DB()
+    .collection(CARD_COLLECTION_NAME)
+    .findOneAndUpdate(
+      { _id: new ObjectId(cardId) },
+      { $push: { comments: { $each: [commentData], $position: 0 } } },
+      { returnDocument: 'after' }
+    )
+  return result
 }
 
 /**
  * Xử lí cập nhật thêm hoặc xoá thành viên trong card dựa theo action
- * sẽ dùng $push để thêm thành viên và $pull để xoá thành viên
+ * sẽ dùng $addToSet để thêm thành viên và $pull để xoá thành viên
  */
 const updateMembers = async (cardId, incomingMemberInfo) => {
-  try {
-    // Tạo ra một biến updateCondition ban đầu là rỗng
-    let updateCondition = {}
-    if (incomingMemberInfo.action === CARD_MEMBERS_ACTION.ADD) {
-      updateCondition = {
-        $push: { memberIds: new ObjectId(incomingMemberInfo.userId) }
-      }
+  // Tạo ra một biến updateCondition ban đầu là rỗng
+  let updateCondition = {}
+  if (incomingMemberInfo.action === CARD_MEMBERS_ACTION.ADD) {
+    updateCondition = {
+      $addToSet: { memberIds: new ObjectId(incomingMemberInfo.userId) }
     }
-    if (incomingMemberInfo.action === CARD_MEMBERS_ACTION.REMOVE) {
-      updateCondition = {
-        $pull: { memberIds: new ObjectId(incomingMemberInfo.userId) }
-      }
-    }
-
-    const result = await GET_DB()
-      .collection(CARD_COLLECTION_NAME)
-      .findOneAndUpdate({ _id: new ObjectId(cardId) }, updateCondition, {
-        returnDocument: 'after'
-      })
-    return result
-  } catch (error) {
-    throw new Error(error, { cause: error })
   }
+  if (incomingMemberInfo.action === CARD_MEMBERS_ACTION.REMOVE) {
+    updateCondition = {
+      $pull: { memberIds: new ObjectId(incomingMemberInfo.userId) }
+    }
+  }
+
+  const result = await GET_DB()
+    .collection(CARD_COLLECTION_NAME)
+    .findOneAndUpdate({ _id: new ObjectId(cardId) }, updateCondition, {
+      returnDocument: 'after'
+    })
+  return result
 }
 
+const findIdsByColumn = (columnId, session) => GET_DB()
+  .collection(CARD_COLLECTION_NAME)
+  .find({ columnId: new ObjectId(columnId), _destroy: false }, { session, projection: { _id: 1 } })
+  .map(({ _id }) => _id.toString())
+  .toArray()
+
+const deleteOneById = (cardId, session) => GET_DB()
+  .collection(CARD_COLLECTION_NAME)
+  .deleteOne({ _id: new ObjectId(cardId) }, { session })
+
 export const cardModel = {
+  findIdsByColumn,
+  deleteOneById,
   CARD_COLLECTION_NAME,
   CARD_COLLECTION_SCHEMA,
   createNew,

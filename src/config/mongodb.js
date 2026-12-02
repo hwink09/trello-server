@@ -22,6 +22,11 @@ export const CONNECT_DB = async () => {
   trelloDatabaseInstance = mongoClientInstance.db(env.DATABASE_NAME)
 }
 
+// Gộp các thay đổi liên quan đến thứ tự và bản ghi trong cùng một giao dịch.
+export const WITH_TRANSACTION = (callback) => mongoClientInstance.withSession(
+  (session) => session.withTransaction(() => callback(session))
+)
+
 // Đóng kết nối đên db khi cần
 export const CLOSE_DB = async () => {
   await mongoClientInstance.close()

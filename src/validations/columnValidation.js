@@ -14,7 +14,7 @@ const createNew = async (req, res, next) => {
   })
 
   try {
-    await correctCondition.validateAsync(req.body, { abortEarly: false })
+    req.body = await correctCondition.validateAsync(req.body, { abortEarly: false })
     next()
   } catch (error) {
     next(
@@ -26,10 +26,6 @@ const createNew = async (req, res, next) => {
 const update = async (req, res, next) => {
   // Lưu ý không dùng required khi update
   const correctCondition = Joi.object({
-    // Nếu cần tính năng di chuyển column sang board khác thì mới thêm validate
-    // boardId: Joi.string()
-    //   .pattern(OBJECT_ID_RULE)
-    //   .message(OBJECT_ID_RULE_MESSAGE),
     title: Joi.string().min(3).max(50).trim(),
     cardOrderIds: Joi.array().items(
       Joi.string().pattern(OBJECT_ID_RULE).message(OBJECT_ID_RULE_MESSAGE)
@@ -38,29 +34,7 @@ const update = async (req, res, next) => {
 
   try {
     // abortEarly: false để trường hợp có nhiều lỗi validation thì trả về tất cả
-    // Update thì cho phép Unknown để không cần đẩy một số field lên
-    await correctCondition.validateAsync(req.body, {
-      abortEarly: false,
-      allowUnknown: true
-    })
-    next()
-  } catch (error) {
-    next(
-      new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message)
-    )
-  }
-}
-
-const deleteItem = async (req, res, next) => {
-  const correctCondition = Joi.object({
-    id: Joi.string()
-      .required()
-      .pattern(OBJECT_ID_RULE)
-      .message(OBJECT_ID_RULE_MESSAGE)
-  })
-
-  try {
-    await correctCondition.validateAsync(req.params)
+    req.body = await correctCondition.min(1).validateAsync(req.body, { abortEarly: false })
     next()
   } catch (error) {
     next(
@@ -71,6 +45,5 @@ const deleteItem = async (req, res, next) => {
 
 export const columnValidation = {
   createNew,
-  update,
-  deleteItem
+  update
 }

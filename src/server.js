@@ -13,8 +13,7 @@ import { CLOSE_DB, CONNECT_DB } from '#src/config/mongodb.js'
 import { errorHandlingMiddleware } from '#src/middlewares/errorHandlingMiddleware.js'
 import { userModel } from '#src/models/userModel.js'
 import { APIs_V1 } from '#src/routes/v1/index.js'
-import { inviteUserToBoardSocket } from '#src/sockets/inviteUserToBoardSocket.js'
-import { WHITELIST_DOMAINS } from '#src/utils/constants.js'
+import { authenticateInvitationSockets } from '#src/sockets/inviteUserToBoardSocket.js'
 
 const START_SERVER = async () => {
   const app = express()
@@ -50,36 +49,11 @@ const START_SERVER = async () => {
 
   // Khởi tạo biến io với server và cors configuration cho Socket.IO
   const io = new Server(server, {
-    cors: {
-      origin: function (origin, callback) {
-        // Cho phép dev environment
-        if (env.BUILD_MODE === 'dev') {
-          return callback(null, true)
-        }
-
-        // Cho phép requests không có origin (mobile apps, server-to-server)
-        if (!origin) {
-          return callback(null, true)
-        }
-
-        // Normalize và kiểm tra whitelist
-        const normalizedOrigin = origin.endsWith('/') ? origin.slice(0, -1) : origin
-        const isAllowed = WHITELIST_DOMAINS.some((domain) => {
-          const normalizedDomain = domain.endsWith('/')
-            ? domain.slice(0, -1)
-            : domain
-          return normalizedDomain === normalizedOrigin
-        })
-
-        if (isAllowed) {
-          return callback(null, true)
-        }
-
-        callback(new Error('Not allowed by CORS'))
-      },
-      credentials: true,
-      methods: ['GET', 'POST']
-    },
+    cors: corsOptions,
+    // WebSocket cũng cần kiểm tra Origin vì trình duyệt không áp dụng CORS cho handshake của nó.
+    allowRequest: (req, callback) => corsOptions.origin(req.headers.origin, (error, allowed) => {
+      callback(null, !error && allowed)
+    }),
     // Cho phép cả polling và websocket transports
     transports: ['polling', 'websocket'],
     // Tăng timeout cho Render free tier (có thể sleep)
@@ -87,14 +61,8 @@ const START_SERVER = async () => {
     pingInterval: 25000
   })
 
-  io.on('connection', (socket) => {
-    console.log('New client connected:', socket.id)
-    inviteUserToBoardSocket(socket)
-
-    socket.on('disconnect', () => {
-      console.log('Client disconnected:', socket.id)
-    })
-  })
+  authenticateInvitationSockets(io)
+  app.locals.io = io
 
   const listening = once(server, 'listening')
   // Môi trường production (cụ thể hiện tại support Render.com)
@@ -143,7 +111,7 @@ const START_SERVER = async () => {
   for (const [signal, exitCode] of Object.entries(signals)) {
     process.on(signal, () => {
       shutdown(exitCode).catch((error) => {
-        console.error('Error shutting down the server:', error)
+        console.error('Error shutting down the server:', error.name)
         process.exitCode = 1
       })
     })
@@ -157,13 +125,13 @@ try {
   console.log('2. Connected to MongoDB Atlas!')
   await userModel.ensureIndexes().catch((error) => {
     if (error.code === 11000) {
-      throw new Error('Cannot enforce unique user emails. Resolve duplicate user records before starting the server.')
+      console.error('Cannot enforce unique user emails. Resolve duplicate user records before starting the server.')
     }
     throw error
   })
   await START_SERVER()
 } catch (error) {
-  console.error('Error starting the server:', error)
+  console.error('Error starting the server:', error.name)
   process.exitCode = 1
   await CLOSE_DB()
 }

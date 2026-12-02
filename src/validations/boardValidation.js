@@ -2,8 +2,29 @@ import { StatusCodes } from 'http-status-codes'
 import Joi from 'joi'
 
 import ApiError from '#src/utils/ApiError.js'
-import { BOARD_TYPES } from '#src/utils/constants.js'
+import { BOARD_TYPES, DEFAULT_ITEMS_PER_PAGE, DEFAULT_PAGE } from '#src/utils/constants.js'
 import { OBJECT_ID_RULE, OBJECT_ID_RULE_MESSAGE } from '#src/utils/validators.js'
+
+// Kiểm tra và chuẩn hóa query tìm kiếm, phân trang board
+const getBoards = (req, res, next) => {
+  const { page, itemsPerPage, q: queryFilter } = req.query
+  const requestedPage = page || DEFAULT_PAGE
+  const requestedItems = itemsPerPage || DEFAULT_ITEMS_PER_PAGE
+  if (
+    ![requestedPage, requestedItems].every((value) => /^\d+$/.test(String(value)) && Number(value) >= 1) ||
+    Number(requestedPage) > 1_000_000 || Number(requestedItems) > 100 ||
+    (queryFilter !== undefined && (typeof queryFilter?.title !== 'string' || queryFilter.title.length > 100))
+  ) {
+    throw new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, 'Invalid board search or pagination.')
+  }
+
+  res.locals.boardSearch = {
+    page: parseInt(requestedPage, 10),
+    itemsPerPage: parseInt(requestedItems, 10),
+    queryFilter
+  }
+  next()
+}
 
 const createNew = async (req, res, next) => {
   /**
@@ -50,11 +71,7 @@ const update = async (req, res, next) => {
 
   try {
     // abortEarly: false để trường hợp có nhiều lỗi validation thì trả về tất cả
-    // Update thì cho phép Unknown để không cần đẩy một số field lên
-    await correctCondition.validateAsync(req.body, {
-      abortEarly: false,
-      allowUnknown: true
-    })
+    req.body = await correctCondition.min(1).validateAsync(req.body, { abortEarly: false })
     next()
   } catch (error) {
     next(
@@ -104,6 +121,7 @@ const moveCardToDifferentColumn = async (req, res, next) => {
 }
 
 export const boardValidation = {
+  getBoards,
   createNew,
   update,
   moveCardToDifferentColumn

@@ -22,13 +22,16 @@ const generateToken = async (userInfo, secretSignature, tokenLife) => {
  * Function kiểm tra một token có hợp lệ hay không
  * Hợp lệ là cái token tạo ra có đúng với secretSignature hay không
  */
-const verifyToken = async (token, secretSignature) => {
-  try {
-    // Hàm verify của thư viện JWT
-    return JWT.verify(token, secretSignature)
-  } catch (error) {
-    throw new Error(error, { cause: error })
+const verifyToken = (token, secretSignature, purpose) => {
+  const claims = JWT.verify(token, secretSignature, { algorithms: ['HS256'] })
+  if (
+    typeof claims._id !== 'string' || !/^[a-f\d]{24}$/i.test(claims._id) ||
+    typeof claims.email !== 'string' || !Number.isFinite(claims.exp) ||
+    (claims.purpose !== purpose && claims.purpose !== undefined)
+  ) {
+    throw new JWT.JsonWebTokenError('Invalid token claims')
   }
+  return claims
 }
 
 export const JwtProvider = {

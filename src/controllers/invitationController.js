@@ -1,37 +1,33 @@
 import { StatusCodes } from 'http-status-codes'
 
 import { invitationService } from '#src/services/invitationService.js'
+import { emitBoardInvitation } from '#src/sockets/inviteUserToBoardSocket.js'
 
-const createNewBoardInvitation = async (req, res, next) => {
-  try {
-    // User thực hiện request này chính là Inviter - người gửi lời mời
-    const inviterId = req.jwtDecoded._id
-    const resInvitation = await invitationService.createNewBoardInvitation(req.body, inviterId)
+// Tạo lời mời vào board và thông báo cho người nhận
+const createNewBoardInvitation = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const invitation = await invitationService.createNewBoardInvitation(userId, req.body)
 
-    res.status(StatusCodes.CREATED).json(resInvitation)
-
-  } catch (error) { next(error) }
+  emitBoardInvitation(req.app.locals.io, invitation)
+  res.status(StatusCodes.CREATED).json(invitation)
 }
 
-const getInvitations = async (req, res, next) => {
-  try {
-    const userId = req.jwtDecoded._id
-    const resInvitations = await invitationService.getInvitations(userId)
+// Lấy lời mời của người dùng
+const getInvitations = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const invitations = await invitationService.getInvitations(userId)
 
-    res.status(StatusCodes.OK).json(resInvitations)
-  } catch (error) { next(error) }
+  res.status(StatusCodes.OK).json(invitations)
 }
 
-const updateBoardInvitation = async (req, res, next) => {
-  try {
-    const userId = req.jwtDecoded._id
-    const { invitationId } = req.params
-    const { status } = req.body
+// Trả lời lời mời vào board
+const updateBoardInvitation = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const { invitationId } = req.params
+  const { status } = req.body
+  const updatedInvitation = await invitationService.updateBoardInvitation(userId, invitationId, status)
 
-    const updatedInvitation = await invitationService.updateBoardInvitation(invitationId, userId, status)
-
-    res.status(StatusCodes.OK).json(updatedInvitation)
-  } catch (error) { next(error) }
+  res.status(StatusCodes.OK).json(updatedInvitation)
 }
 
 export const invitationController = {

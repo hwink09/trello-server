@@ -2,28 +2,30 @@ import { StatusCodes } from 'http-status-codes'
 
 import { cardService } from '#src/services/cardService.js'
 
-const createNew = async (req, res, next) => {
-  try {
-    const createdCard = await cardService.createNew(req.body)
-    res.status(StatusCodes.CREATED).json(createdCard)
-  } catch (error) {
-    next(error)
-  }
+// Tạo card mới
+const createNew = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const createdCard = await cardService.createNew(userId, req.body)
+
+  res.status(StatusCodes.CREATED).json(createdCard)
 }
 
-const update = async (req, res, next) => {
-  try {
-    const cardId = req.params.id
-    const cardCoverFile = req.file
-    const userInfo = req.jwtDecoded
-    const updateCard = await cardService.update(cardId, req.body, cardCoverFile, userInfo)
+// Cập nhật card
+const update = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const { id: cardId } = req.params
+  const updatedCard = await cardService.update(userId, cardId, req.body, req.file?.buffer)
 
-    res.status(StatusCodes.OK).json(updateCard)
-  } catch (error) { next(error) }
+  res.status(StatusCodes.OK).json(updatedCard)
 }
 
+// Xóa card
+const deleteItem = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const { id: cardId } = req.params
+  const result = await cardService.deleteItem(userId, cardId)
 
-export const cardController = {
-  createNew,
-  update
+  res.status(StatusCodes.OK).json(result)
 }
+
+export const cardController = { createNew, update, deleteItem }

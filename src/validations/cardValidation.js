@@ -2,6 +2,7 @@ import { StatusCodes } from 'http-status-codes'
 import Joi from 'joi'
 
 import ApiError from '#src/utils/ApiError.js'
+import { CARD_MEMBERS_ACTION } from '#src/utils/constants.js'
 import { OBJECT_ID_RULE, OBJECT_ID_RULE_MESSAGE } from '#src/utils/validators.js'
 
 const createNew = async (req, res, next) => {
@@ -26,19 +27,21 @@ const createNew = async (req, res, next) => {
 }
 
 const update = async (req, res, next) => {
-  // Không dùng require trong update
   const correctCondition = Joi.object({
     title: Joi.string().min(3).max(50).trim().strict(),
-    description: Joi.string().optional()
-  })
+    description: Joi.string().allow('').max(20_000),
+    commentToAdd: Joi.object({
+      content: Joi.string().trim().min(1).max(10_000).required()
+    }).unknown(),
+    incomingMemberInfo: Joi.object({
+      userId: Joi.string().pattern(OBJECT_ID_RULE).required(),
+      action: Joi.string().valid(...Object.values(CARD_MEMBERS_ACTION)).required()
+    })
+  }).oxor('title', 'description', 'commentToAdd', 'incomingMemberInfo')
 
   try {
-    // Chỉ định abortEarly: false để hiển thị tất cả lỗi
-    // Đối với update, cho phép Unknown để không cẩn đẩy 1 số field không cần thiết
-    await correctCondition.validateAsync(req.body, {
-      abortEarly: false,
-      allowUnknown: true
-    })
+    req.body = await correctCondition.min(req.file ? 0 : 1).max(req.file ? 0 : 1)
+      .validateAsync(req.body, { abortEarly: false })
     next()
   } catch (error) {
     next(new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message))

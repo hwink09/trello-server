@@ -1,119 +1,105 @@
 import { StatusCodes } from 'http-status-codes'
-import lodash from 'lodash'
 
+import { WITH_TRANSACTION } from '#src/config/mongodb.js'
 import { boardModel } from '#src/models/boardModel.js'
 import { cardModel } from '#src/models/cardModel.js'
 import { columnModel } from '#src/models/columnModel.js'
 import ApiError from '#src/utils/ApiError.js'
-import { DEFAULT_ITEMS_PER_PAGE, DEFAULT_PAGE } from '#src/utils/constants.js'
 import { slugify } from '#src/utils/formatters.js'
 
-/* eslint-disable no-useless-catch */
+// Kiểm tra quyền owner hoặc member, kể cả với board công khai
+const requireBoardAccess = async (userId, boardId, session) => {
+  const board = await boardModel.findOneById(boardId, session)
+  const actorId = String(userId).toLowerCase()
+  if (!board || ![...board.ownerIds, ...board.memberIds].some((id) => String(id).toLowerCase() === actorId)) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Board not found')
+  }
+  return board
+}
+
+// Kiểm tra danh sách sắp xếp khớp với các bản ghi hiện tại
+const validateOrder = (requested, actual) => {
+  const ids = new Set(requested.map((id) => id.toLowerCase()))
+  if (ids.size !== requested.length || ids.size !== actual.length || !actual.every((id) => ids.has(id))) {
+    throw new ApiError(StatusCodes.CONFLICT, 'The board order changed. Please try again.')
+  }
+}
+
+// Tạo board với người dùng hiện tại làm owner
 const createNew = async (userId, reqBody) => {
-  try {
-    const newBoard = {
-      ...reqBody,
-      slug: slugify(reqBody.title)
-    }
-
-    // Gọi tới Model để xử lí lưu bản ghi newBoard vào trong DB
-    const createdBoard = await boardModel.createNew(userId, newBoard)
-
-    // Lấy bản ghi board sau khi gọi
-    const getNewBoard = await boardModel.findOneById(createdBoard.insertedId)
-
-    // Làm thêm các xử lí logic khác với các Collection khác tùy đặc thù dự án...
-    // Bắn email, notification về cho admin khi có 1 board mới được tạo...
-
-    // Trả kết quả về, trong service luôn phải có return
-    return getNewBoard
-  } catch (error) {
-    throw error
-  }
+  const slug = slugify(reqBody.title)
+  const { insertedId } = await boardModel.createNew(userId, {
+    ...reqBody,
+    slug: slug.length >= 3 ? slug : 'board'
+  })
+  return boardModel.findOneById(insertedId)
 }
 
-const getBoards = async (userId, page, itemsPerPage, queryFilter) => {
-  try {
-    if (!page) page = DEFAULT_PAGE
-    if (!itemsPerPage) itemsPerPage = DEFAULT_ITEMS_PER_PAGE
+// Lấy danh sách board theo quyền truy cập, từ khóa và phân trang
+const getBoards = (userId, page, itemsPerPage, queryFilter) =>
+  boardModel.getBoards(userId, page, itemsPerPage, queryFilter)
 
-    const result = await boardModel.getBoards(
-      userId,
-      parseInt(page, 10),
-      parseInt(itemsPerPage, 10),
-      queryFilter
-    )
-    return result
-  } catch (error) {
-    throw error
-  }
-}
-
+// Lấy chi tiết board và gắn card vào column tương ứng
 const getDetails = async (userId, boardId) => {
-  try {
-    const board = await boardModel.getDetails(userId, boardId)
-    if (!board) {
-      throw new ApiError(StatusCodes.NOT_FOUND, 'Board not found')
-    }
+  const board = await boardModel.getDetails(userId, boardId)
+  if (!board) throw new ApiError(StatusCodes.NOT_FOUND, 'Board not found')
 
-    // 1. DeepClone board ra một cái mới để xử lí, không ảnh hưởng tới board ban đầu, tùy mục đích có cần hay không
-    const resBoard = lodash.cloneDeep(board)
-    // 2. Đưa card về đúng column của nó
-    resBoard.columns.forEach((column) => {
-      column.cards = resBoard.cards.filter((card) =>
-        card.columnId.equals(column._id)
-      )
-      // column.cards = resBoard.cards.filter(
-      //   (card) => card.columnId.toString() === column._id.toString()
-      // );
-    })
-    //xóa mảng cards khỏi board ban đầu
-    delete resBoard.cards
-
-    return resBoard
-  } catch (error) {
-    throw error
+  const { cards, ...boardDetails } = board
+  return {
+    ...boardDetails,
+    columns: boardDetails.columns.map((column) => ({
+      ...column,
+      cards: cards.filter((card) => card.columnId.equals(column._id))
+    }))
   }
 }
 
-const update = async (boardId, reqBody) => {
-  try {
-    const updateData = {
-      ...reqBody,
-      updatedAt: Date.now()
-    }
-    const updatedBoard = await boardModel.update(boardId, updateData)
-
-    return updatedBoard
-  } catch (error) {
-    throw error
+// Cập nhật board và giới hạn quyền đổi chế độ hiển thị cho owner
+const update = (userId, boardId, reqBody) => WITH_TRANSACTION(async (session) => {
+  const board = await requireBoardAccess(userId, boardId, session)
+  if (
+    reqBody.type !== undefined &&
+    !board.ownerIds.some((id) => String(id).toLowerCase() === String(userId).toLowerCase())
+  ) {
+    throw new ApiError(StatusCodes.FORBIDDEN, 'Only a board owner can change visibility.')
   }
-}
-
-const moveCardToDifferentColumn = async (reqBody) => {
-  try {
-    //B1: cập nhật mảng cardOrderIds của Column ban đầu chứa nó (xóa _id của Card ra khỏi mảng)
-    await columnModel.update(reqBody.prevColumnId, {
-      cardOrderIds: reqBody.prevCardOrderIds,
-      updatedAt: Date.now()
-    })
-    // B2: Cập nhật mảnh CardOrderIds của Column tiếp theo (thêm _id của Card vào mảng)
-    await columnModel.update(reqBody.nextColumnId, {
-      cardOrderIds: reqBody.nextCardOrderIds,
-      updatedAt: Date.now()
-    })
-    // B3: Cập nhật lại trường columnId mới của cái card đã kéo
-    await cardModel.update(reqBody.currentCardId, {
-      columnId: reqBody.nextColumnId
-    })
-
-    return { updateResult: 'Successfully' }
-  } catch (error) {
-    throw error
+  if (reqBody.columnOrderIds) {
+    validateOrder(reqBody.columnOrderIds, await columnModel.findIdsByBoard(boardId, session))
   }
-}
+  return boardModel.update(boardId, { ...reqBody, updatedAt: Date.now() }, session)
+})
+
+// Di chuyển card và cập nhật thứ tự của hai column cùng lúc
+const moveCardToDifferentColumn = (userId, reqBody) => WITH_TRANSACTION(async (session) => {
+  const { prevColumnId, nextColumnId, currentCardId, prevCardOrderIds, nextCardOrderIds } = reqBody
+  const source = await columnModel.findOneById(prevColumnId, session)
+  const target = await columnModel.findOneById(nextColumnId, session)
+  if (!source || !target || !source.boardId.equals(target.boardId) || source._id.equals(target._id)) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Columns not found on the same board.')
+  }
+  await requireBoardAccess(userId, source.boardId, session)
+  const card = await cardModel.findOneById(currentCardId, session)
+  if (!card || !card.boardId.equals(source.boardId) || !card.columnId.equals(source._id)) {
+    throw new ApiError(StatusCodes.CONFLICT, 'The card has moved or was deleted. Please try again.')
+  }
+
+  // Cả hai thứ tự phải khớp với các card trong DB sau khi chuyển card.
+  const cardId = card._id.toString()
+  const sourceIds = await cardModel.findIdsByColumn(source._id, session)
+  const targetIds = await cardModel.findIdsByColumn(target._id, session)
+  validateOrder(prevCardOrderIds, sourceIds.filter((id) => id !== cardId))
+  validateOrder(nextCardOrderIds, [...targetIds, cardId])
+
+  const updatedAt = Date.now()
+  await columnModel.update(source._id, { cardOrderIds: prevCardOrderIds, updatedAt }, session)
+  await columnModel.update(target._id, { cardOrderIds: nextCardOrderIds, updatedAt }, session)
+  await cardModel.update(card._id, { columnId: target._id, updatedAt }, session)
+  return { updateResult: 'Successfully' }
+})
 
 export const boardService = {
+  requireBoardAccess,
+  validateOrder,
   createNew,
   getBoards,
   getDetails,

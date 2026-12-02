@@ -1,92 +1,86 @@
 import { StatusCodes } from 'http-status-codes'
 import ms from 'ms'
 
+import { env } from '#src/config/environment.js'
 import { userService } from '#src/services/userService.js'
-import ApiError from '#src/utils/ApiError.js'
 
-const createNew = async (req, res, next) => {
-  try {
-    const createdUser = await userService.createNew(req.body)
-    res.status(StatusCodes.CREATED).json(createdUser)
-  } catch (error) {
-    next(error)
-  }
+const secureCookies =
+  env.BUILD_MODE !== 'dev' || env.WEBSITE_DOMAIN_DEV?.startsWith('https:')
+
+const accessCookie = {
+  httpOnly: true,
+  secure: secureCookies,
+  sameSite: secureCookies ? 'none' : 'lax',
+  path: '/'
+}
+const refreshCookie = { ...accessCookie, path: '/v1/users' }
+
+// Đăng ký tài khoản
+const createNew = async (req, res) => {
+  const createdUser = await userService.createNew(req.body)
+  res.status(StatusCodes.CREATED).json(createdUser)
 }
 
-const verifyAccount = async (req, res, next) => {
-  try {
-    const result = await userService.verifyAccount(req.body)
-    res.status(StatusCodes.OK).json(result)
-  } catch (error) {
-    next(error)
-  }
+// Xác minh email và kích hoạt tài khoản
+const verifyAccount = async (req, res) => {
+  const result = await userService.verifyAccount(req.body)
+  res.status(StatusCodes.OK).json(result)
 }
 
-const login = async (req, res, next) => {
-  try {
-    const result = await userService.login(req.body)
-    // Xử lí trả về http-only-cookie cho phía trình duyệt
-    // maxAge tính theo ms là thời gian sống của cookie (cookie khác token)
-    res.cookie('accessToken', result.accessToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      maxAge: ms('14 days')
-    })
+// Đăng nhập và lưu token vào cookie
+const login = async (req, res) => {
+  const { accessToken, refreshToken, ...user } = await userService.login(req.body)
+  // Giữ access cookie hết phiên để middleware nhận ra JWT hết hạn và trả 410.
+  const maxAge = ms(env.REFRESH_TOKEN_LIFE)
 
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      maxAge: ms('14 days')
-    })
-
-    res.status(StatusCodes.OK).json(result)
-  } catch (error) {
-    next(error)
-  }
+  res.cookie('accessToken', accessToken, { ...accessCookie, maxAge })
+  // Xóa refresh cookie cũ ở đường dẫn gốc trước khi lưu cookie mới.
+  res.clearCookie('refreshToken', accessCookie)
+  res.cookie('refreshToken', refreshToken, { ...refreshCookie, maxAge })
+  res.status(StatusCodes.OK).json(user)
 }
 
-const logout = async (req, res, next) => {
-  try {
-    // Xóa cookie, đơn giản là làm ngược lại với việc gán cookie ở login
-    res.clearCookie('accessToken')
-    res.clearCookie('refreshToken')
-
-    res.status(StatusCodes.OK).json({ loggedOut: true })
-  } catch (error) {
-    next(error)
-  }
+// Xóa cookie phiên ở cả đường dẫn cũ và hiện tại
+const clearSessionCookies = (res) => {
+  res.clearCookie('accessToken', accessCookie)
+  res.clearCookie('refreshToken', accessCookie)
+  res.clearCookie('refreshToken', refreshCookie)
 }
 
-const refreshToken = async (req, res, next) => {
-  try {
-    const result = await userService.refreshToken(req.cookies?.refreshToken)
-    res.cookie('accessToken', result.accessToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      maxAge: ms('14 days')
-    })
-    res.status(StatusCodes.OK).json(result)
-  } catch {
-    next(new ApiError(StatusCodes.FORBIDDEN, 'Please Sign In!'))
-  }
+// Đăng xuất và kết thúc phiên trên trình duyệt
+const logout = (req, res) => {
+  clearSessionCookies(res)
+  res.status(StatusCodes.OK).json({ loggedOut: true })
 }
 
-const update = async (req, res, next) => {
+// Cấp access token mới từ refresh cookie
+const refreshToken = async (req, res) => {
   try {
-    const userId = req.jwtDecoded._id
-    const userAvatarFile = req.file
-    const updatedUser = await userService.update(
-      userId,
-      req.body,
-      userAvatarFile
+    const { accessToken, remainingMs } = await userService.refreshToken(
+      req.cookies?.refreshToken
     )
-    res.status(StatusCodes.OK).json(updatedUser)
+    res.cookie('accessToken', accessToken, { ...accessCookie, maxAge: remainingMs })
+    res.sendStatus(StatusCodes.NO_CONTENT)
   } catch (error) {
-    next(error)
+    if (error.statusCode === StatusCodes.FORBIDDEN) clearSessionCookies(res)
+    throw error
   }
+}
+
+// Lấy thông tin tài khoản của phiên hiện tại
+const getSession = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const user = await userService.getSession(userId)
+
+  res.status(StatusCodes.OK).json(user)
+}
+
+// Cập nhật hồ sơ hoặc mật khẩu
+const update = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const updatedUser = await userService.update(userId, req.body, req.file?.buffer)
+
+  res.status(StatusCodes.OK).json(updatedUser)
 }
 
 export const userController = {
@@ -95,5 +89,6 @@ export const userController = {
   login,
   logout,
   refreshToken,
+  getSession,
   update
 }

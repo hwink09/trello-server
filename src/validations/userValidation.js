@@ -12,7 +12,7 @@ import {
 const createNew = async (req, res, next) => {
   const correctCondition = Joi.object({
     email: Joi.string().required().email({ tlds: { allow: false } })
-      .messages({ 'string.email': EMAIL_RULE_MESSAGE }),
+      .pattern(EMAIL_RULE).messages({ 'string.email': EMAIL_RULE_MESSAGE }),
     password: Joi.string()
       .required()
       .pattern(PASSWORD_RULE)
@@ -60,21 +60,20 @@ const login = async (req, res, next) => {
 
 const update = async (req, res, next) => {
   const correctCondition = Joi.object({
-    displayName: Joi.string().trim().strict(),
+    displayName: Joi.string().max(100).trim().strict(),
     current_password: Joi.string()
       .pattern(PASSWORD_RULE)
       .message(`current_password: ${PASSWORD_RULE_MESSAGE}`),
     new_password: Joi.string()
       .pattern(PASSWORD_RULE)
       .message(`new_password: ${PASSWORD_RULE_MESSAGE}`)
-  })
+  }).and('current_password', 'new_password').oxor('displayName', 'new_password')
 
   try {
-    // Lưu ý đối với trường hợp update cho phép unknown để không cần đẩy 1 số fields lên
-    await correctCondition.validateAsync(req.body, {
-      abortEarly: false,
-      allowUnknown: true
-    })
+    await correctCondition.validateAsync(req.body, { abortEarly: false })
+    if (!req.file && Object.keys(req.body).length === 0) {
+      return next(new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, 'No profile changes provided.'))
+    }
     next()
   } catch (error) {
     next(new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, new Error(error).message))

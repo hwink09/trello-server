@@ -1,70 +1,43 @@
-/* eslint-disable no-useless-catch */
 import { StatusCodes } from 'http-status-codes'
 
+import { WITH_TRANSACTION } from '#src/config/mongodb.js'
 import { boardModel } from '#src/models/boardModel.js'
 import { cardModel } from '#src/models/cardModel.js'
 import { columnModel } from '#src/models/columnModel.js'
+import { boardService } from '#src/services/boardService.js'
 import ApiError from '#src/utils/ApiError.js'
 
-const createNew = async (reqBody) => {
-  try {
-    const newColumn = {
-      ...reqBody
-    }
+// Tạo column và thêm vào thứ tự của board
+const createNew = (userId, reqBody) => WITH_TRANSACTION(async (session) => {
+  await boardService.requireBoardAccess(userId, reqBody.boardId, session)
+  const { insertedId } = await columnModel.createNew(reqBody, session)
+  const column = await columnModel.findOneById(insertedId, session)
 
-    const createdColumn = await columnModel.createNew(newColumn)
-    const getNewColumn = await columnModel.findOneById(createdColumn.insertedId)
+  await boardModel.pushColumnOrderIds(column, session)
+  return { ...column, cards: [] }
+})
 
-    if (getNewColumn) {
-      // Xử lí cấu trúc ở đây trước khi dữ liệu được trả về
-      getNewColumn.cards = []
-
-      // Cập nhật mảng columnOrderIds trong collection boards
-      await boardModel.pushColumnOrderIds(getNewColumn)
-    }
-
-    return getNewColumn
-  } catch (error) {
-    throw error
+// Cập nhật column và kiểm tra thứ tự card khi có thay đổi
+const update = (userId, columnId, reqBody) => WITH_TRANSACTION(async (session) => {
+  const column = await columnModel.findOneById(columnId, session)
+  if (!column) throw new ApiError(StatusCodes.NOT_FOUND, 'Column not found')
+  await boardService.requireBoardAccess(userId, column.boardId, session)
+  if (reqBody.cardOrderIds) {
+    boardService.validateOrder(reqBody.cardOrderIds, await cardModel.findIdsByColumn(columnId, session))
   }
-}
+  return columnModel.update(columnId, { ...reqBody, updatedAt: Date.now() }, session)
+})
 
-const update = async (columnId, reqBody) => {
-  try {
-    const updateData = {
-      ...reqBody,
-      updatedAt: Date.now()
-    }
-    const updatedColumn = await columnModel.update(columnId, updateData)
+// Xóa column, các card bên trong và ID trong thứ tự của board
+const deleteItem = (userId, columnId) => WITH_TRANSACTION(async (session) => {
+  const column = await columnModel.findOneById(columnId, session)
+  if (!column) throw new ApiError(StatusCodes.NOT_FOUND, 'Column not found')
+  await boardService.requireBoardAccess(userId, column.boardId, session)
 
-    return updatedColumn
-  } catch (error) {
-    throw error
-  }
-}
+  await columnModel.deleteOneById(columnId, session)
+  await cardModel.deleteManyByColumnId(columnId, session)
+  await boardModel.pullColumnOrderIds(column, session)
+  return { deleteResult: 'Column and its Cards deleted successfully!' }
+})
 
-const deleteItem = async (columnId) => {
-  try {
-    const targetColumn = await columnModel.findOneById(columnId)
-
-    if (!targetColumn) {
-      throw new ApiError(StatusCodes.NOT_FOUND, 'Column not found')
-    }
-    // Xóa Col
-    await columnModel.deleteOneById(columnId)
-    // Xóa toàn bộ Cards thuộc Col
-    await cardModel.deleteManyByColumnId(columnId)
-    // Xóa columnId trong mảng columnOrderIds của Board chứa nó
-    await boardModel.pullColumnOrderIds(targetColumn)
-
-    return { deleteResult: 'Column and its Cards deleted successfully!' }
-  } catch (error) {
-    throw error
-  }
-}
-
-export const columnService = {
-  createNew,
-  update,
-  deleteItem
-}
+export const columnService = { createNew, update, deleteItem }

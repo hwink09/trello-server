@@ -1,27 +1,22 @@
 import express from 'express'
 
-import { columnValidation } from '#src/validations/columnValidation.js'
 import { columnController } from '#src/controllers/columnController.js'
 import { authMiddleware } from '#src/middlewares/authMiddleware.js'
+import { validateObjectId } from '#src/utils/validators.js'
+import { columnValidation } from '#src/validations/columnValidation.js'
 
 const Router = express.Router()
 
-Router.route('/').post(
-  authMiddleware.isAuthorized,
-  columnValidation.createNew,
-  columnController.createNew
-)
+Router.use(authMiddleware.isAuthorized)
+Router.param('id', validateObjectId)
 
-Router.route('/:id')
-  .put(
-    authMiddleware.isAuthorized,
-    columnValidation.update,
-    columnController.update
-  )
-  .delete(
-    authMiddleware.isAuthorized,
-    columnValidation.deleteItem,
-    columnController.deleteItem
-  )
+// Tạo column trong board
+Router.post('/', columnValidation.createNew, columnController.createNew)
+
+// Cập nhật column
+Router.put('/:id', columnValidation.update, columnController.update)
+
+// Xóa column và các card bên trong
+Router.delete('/:id', columnController.deleteItem)
 
 export const columnRoute = Router

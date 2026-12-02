@@ -1,6 +1,17 @@
+import { StatusCodes } from 'http-status-codes'
+
+import ApiError from '#src/utils/ApiError.js'
+
 export const OBJECT_ID_RULE = /^[0-9a-fA-F]{24}$/
 export const OBJECT_ID_RULE_MESSAGE =
   'Your string fails to match the Object Id pattern!'
+
+export const validateObjectId = (req, res, next, id) => {
+  if (!OBJECT_ID_RULE.test(id)) {
+    return next(new ApiError(StatusCodes.UNPROCESSABLE_ENTITY, 'Invalid resource ID.'))
+  }
+  next()
+}
 
 export const FIELD_REQUIRED_MESSAGE = 'This field is required.'
 export const EMAIL_RULE = /^\S+@\S+\.\S+$/

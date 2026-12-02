@@ -2,31 +2,31 @@ import express from 'express'
 
 import { boardController } from '#src/controllers/boardController.js'
 import { authMiddleware } from '#src/middlewares/authMiddleware.js'
+import { validateObjectId } from '#src/utils/validators.js'
 import { boardValidation } from '#src/validations/boardValidation.js'
 
 const Router = express.Router()
 
-Router.route('/')
-  .get(authMiddleware.isAuthorized, boardController.getBoards)
-  .post(
-    authMiddleware.isAuthorized,
-    boardValidation.createNew,
-    boardController.createNew
-  )
+Router.use(authMiddleware.isAuthorized)
+Router.param('id', validateObjectId)
 
-Router.route('/:id')
-  .get(authMiddleware.isAuthorized, boardController.getDetails)
-  .put(
-    authMiddleware.isAuthorized,
-    boardValidation.update,
-    boardController.update
-  )
+// Lấy danh sách board của người dùng
+Router.get('/', boardValidation.getBoards, boardController.getBoards)
 
-// API hỗ trợ việc di chuyển card giữa các column khác nhau trong một board
-Router.route('/supports/moving_card').put(
-  authMiddleware.isAuthorized,
+// Tạo board mới
+Router.post('/', boardValidation.createNew, boardController.createNew)
+
+// Di chuyển card giữa các column trong cùng board
+Router.put(
+  '/supports/moving_card',
   boardValidation.moveCardToDifferentColumn,
   boardController.moveCardToDifferentColumn
 )
+
+// Lấy chi tiết board
+Router.get('/:id', boardController.getDetails)
+
+// Cập nhật thông tin board
+Router.put('/:id', boardValidation.update, boardController.update)
 
 export const boardRoute = Router

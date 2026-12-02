@@ -2,35 +2,30 @@ import { StatusCodes } from 'http-status-codes'
 
 import { columnService } from '#src/services/columnService.js'
 
-const createNew = async (req, res, next) => {
-  try {
-    const createdColumn = await columnService.createNew(req.body)
-    res.status(StatusCodes.CREATED).json(createdColumn)
-  } catch (error) {
-    next(error)
-  }
+// Tạo column mới
+const createNew = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const createdColumn = await columnService.createNew(userId, req.body)
+
+  res.status(StatusCodes.CREATED).json(createdColumn)
 }
 
-const update = async (req, res, next) => {
-  try {
-    const columnId = req.params.id
-    const updatedColumn = await columnService.update(columnId, req.body)
+// Cập nhật column
+const update = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const { id: columnId } = req.params
+  const updatedColumn = await columnService.update(userId, columnId, req.body)
 
-    res.status(StatusCodes.OK).json(updatedColumn)
-  } catch (error) {
-    next(error)
-  }
+  res.status(StatusCodes.OK).json(updatedColumn)
 }
 
-const deleteItem = async (req, res, next) => {
-  try {
-    const columnId = req.params.id
-    const result = await columnService.deleteItem(columnId)
+// Xóa column và các card bên trong
+const deleteItem = async (req, res) => {
+  const userId = req.jwtDecoded._id
+  const { id: columnId } = req.params
+  const result = await columnService.deleteItem(userId, columnId)
 
-    res.status(StatusCodes.OK).json(result)
-  } catch (error) {
-    next(error)
-  }
+  res.status(StatusCodes.OK).json(result)
 }
 
 export const columnController = {

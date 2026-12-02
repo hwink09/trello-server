@@ -49,118 +49,102 @@ const validateBeforeCreate = async (data) => {
 }
 
 const createNewBoardInvitation = async (data) => {
-  try {
-    const validData = await validateBeforeCreate(data)
-    // Biến đổi một số dữ liệu liên quan tới ObjectId chuẩn chỉnh
-    let newInvitationToAdd = {
-      ...validData,
-      inviterId: new ObjectId(validData.inviterId),
-      inviteeId: new ObjectId(validData.inviteeId)
-    }
-    // Nếu tồn tại dữ liệu boardInvitation thì update cho cái board
-    if (validData.boardInvitation) {
-      newInvitationToAdd.boardInvitation = {
-        ...validData.boardInvitation,
-        boardId: new ObjectId(validData.boardInvitation.boardId)
-      }
-    }
-
-    // Gọi insert vào db
-    const createdInvitation = await GET_DB()
-      .collection(INVITATION_COLLECTION_NAME)
-      .insertOne(newInvitationToAdd)
-    return createdInvitation
-  } catch (error) {
-    throw new Error(error, { cause: error })
+  const validData = await validateBeforeCreate(data)
+  // Biến đổi một số dữ liệu liên quan tới ObjectId chuẩn chỉnh
+  let newInvitationToAdd = {
+    ...validData,
+    inviterId: new ObjectId(validData.inviterId),
+    inviteeId: new ObjectId(validData.inviteeId)
   }
+  // Nếu tồn tại dữ liệu boardInvitation thì update cho cái board
+  if (validData.boardInvitation) {
+    newInvitationToAdd.boardInvitation = {
+      ...validData.boardInvitation,
+      boardId: new ObjectId(validData.boardInvitation.boardId)
+    }
+  }
+
+  // Gọi insert vào db
+  const createdInvitation = await GET_DB()
+    .collection(INVITATION_COLLECTION_NAME)
+    .insertOne(newInvitationToAdd)
+  return createdInvitation
 }
 
-const findOneById = async (invitationId) => {
-  try {
-    const result = await GET_DB()
-      .collection(INVITATION_COLLECTION_NAME)
-      .findOne({ _id: new ObjectId(invitationId) })
-    return result
-  } catch (error) {
-    throw new Error(error, { cause: error })
-  }
+const findOneById = async (invitationId, session) => {
+  const result = await GET_DB()
+    .collection(INVITATION_COLLECTION_NAME)
+    .findOne({ _id: new ObjectId(invitationId), _destroy: false }, { session })
+  return result
 }
 
-const update = async (invitationId, updateData) => {
-  try {
-    // Loại bỏ những field không được phép cập nhật
-    Object.keys(updateData).forEach((fieldName) => {
-      if (INVALID_UPDATE_FIELDS.includes(fieldName)) {
-        delete updateData[fieldName]
-      }
-    })
-
-    // Đối với những dữ liệu liên quan đến ObjectId thì chuyển đổi lại
-    if (updateData.boardInvitation) {
-      updateData.boardInvitation = {
-        ...updateData.boardInvitation,
-        boardId: new ObjectId(updateData.boardInvitation.boardId)
-      }
+const update = async (invitationId, updateData, session) => {
+  // Loại bỏ những field không được phép cập nhật
+  Object.keys(updateData).forEach((fieldName) => {
+    if (INVALID_UPDATE_FIELDS.includes(fieldName)) {
+      delete updateData[fieldName]
     }
+  })
 
-    const result = await GET_DB()
-      .collection(INVITATION_COLLECTION_NAME)
-      .findOneAndUpdate(
-        { _id: new ObjectId(invitationId) },
-        { $set: updateData },
-        { returnDocument: 'after' }
-      )
-    return result
-  } catch (error) {
-    throw new Error(error, { cause: error })
+  // Đối với những dữ liệu liên quan đến ObjectId thì chuyển đổi lại
+  if (updateData.boardInvitation) {
+    updateData.boardInvitation = {
+      ...updateData.boardInvitation,
+      boardId: new ObjectId(updateData.boardInvitation.boardId)
+    }
   }
+
+  const result = await GET_DB()
+    .collection(INVITATION_COLLECTION_NAME)
+    .findOneAndUpdate(
+      { _id: new ObjectId(invitationId) },
+      { $set: updateData },
+      { returnDocument: 'after', session }
+    )
+  return result
 }
 // Tìm tất cả lời mời dành cho một user
 const findByUser = async (userId) => {
-  try {
-    const queryConditions = [
-      { inviteeId: new ObjectId(userId) },
-      { _destroy: false }
-    ]
+  const queryConditions = [
+    { inviteeId: new ObjectId(userId) },
+    { _destroy: false }
+  ]
 
-    const results = await GET_DB()
-      .collection(INVITATION_COLLECTION_NAME)
-      .aggregate([
-        { $match: { $and: queryConditions } },
-        {
-          $lookup: {
-            from: userModel.USER_COLLECTION_NAME,
-            localField: 'inviterId', // Người đi mời
-            foreignField: '_id',
-            as: 'inviter',
-            pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
-          }
-        },
-        {
-          $lookup: {
-            from: userModel.USER_COLLECTION_NAME,
-            localField: 'inviteeId', // Người được mời
-            foreignField: '_id',
-            as: 'invitee',
-            pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
-          }
-        },
-        {
-          $lookup: {
-            from: boardModel.BOARD_COLLECTION_NAME,
-            localField: 'boardInvitation.boardId', // Thông tin của board
-            foreignField: '_id',
-            as: 'board',
-            pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
-          }
+  const results = await GET_DB()
+    .collection(INVITATION_COLLECTION_NAME)
+    .aggregate([
+      { $match: { $and: queryConditions } },
+      {
+        $lookup: {
+          from: userModel.USER_COLLECTION_NAME,
+          localField: 'inviterId', // Người đi mời
+          foreignField: '_id',
+          as: 'inviter',
+          pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
         }
-      ])
-      .toArray()
+      },
+      {
+        $lookup: {
+          from: userModel.USER_COLLECTION_NAME,
+          localField: 'inviteeId', // Người được mời
+          foreignField: '_id',
+          as: 'invitee',
+          pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
+        }
+      },
+      {
+        $lookup: {
+          from: boardModel.BOARD_COLLECTION_NAME,
+          localField: 'boardInvitation.boardId', // Thông tin của board
+          foreignField: '_id',
+          as: 'board',
+          pipeline: [{ $project: { title: 1 } }]
+        }
+      }
+    ])
+    .toArray()
 
-    return results
-  } catch (error) {
-    throw new Error(error, { cause: error })
-  }
+  return results
 }
 
 export const invitationModel = {
