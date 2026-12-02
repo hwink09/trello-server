@@ -221,7 +221,7 @@ LOCAL_DEV_APP_PORT=8017
 MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net
 DATABASE_NAME=trello-api
 
-# Frontend URLs
+# Frontend origins
 WEBSITE_DOMAIN_DEV=http://localhost:5173
 WEBSITE_DOMAIN_PRODUCTION=https://your-production-domain.com
 
@@ -243,6 +243,8 @@ CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
 CLOUDINARY_API_KEY=your-cloudinary-api-key
 CLOUDINARY_API_SECRET=your-cloudinary-api-secret
 ```
+
+Express and Socket.IO share the same CORS configuration. Set `WEBSITE_DOMAIN_PRODUCTION` for `BUILD_MODE=production` and `WEBSITE_DOMAIN_DEV` for other modes. Each value is one frontend origin, including the scheme and port if applicable. Requests with a matching `Origin` can include credentials. Requests without an `Origin` header are also allowed.
 
 ### Environment Variable Descriptions
 

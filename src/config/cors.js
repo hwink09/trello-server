@@ -1,28 +1,18 @@
 import { StatusCodes } from 'http-status-codes'
 
-import { env } from '#src/config/environment.js'
 import ApiError from '#src/utils/ApiError.js'
-import { WEBSITE_DOMAIN, WHITELIST_DOMAINS } from '#src/utils/constants.js'
+import { WEBSITE_DOMAIN } from '#src/utils/constants.js'
 
 export const corsOptions = {
   origin: function (origin, callback) {
     // Cho phép requests không có origin (mobile apps, curl, Postman, etc.)
-    if (!origin) {
+    if (origin == null) {
       return callback(null, true)
     }
 
-    // Kiểm tra xem origin có phải là domain được chấp nhận hay không
-    // Normalize origin by removing trailing slash for comparison
-    const normalizedOrigin = origin.endsWith('/') ? origin.slice(0, -1) : origin
-    const allowedOrigins = env.BUILD_MODE === 'dev'
-      ? [WEBSITE_DOMAIN, 'http://localhost:5173', 'http://127.0.0.1:5173']
-      : [WEBSITE_DOMAIN, ...WHITELIST_DOMAINS.filter((domain) => domain.startsWith('https:'))]
-    const isAllowed = allowedOrigins.filter(Boolean).some((domain) => {
-      const normalizedDomain = domain.endsWith('/') ? domain.slice(0, -1) : domain
-      return normalizedDomain === normalizedOrigin
-    })
-
-    if (isAllowed) {
+    // Bỏ dấu / cuối trước khi so sánh origin với domain frontend đã cấu hình
+    const normalizedOrigin = origin.replace(/\/$/, '')
+    if (normalizedOrigin && normalizedOrigin === WEBSITE_DOMAIN?.replace(/\/$/, '')) {
       return callback(null, true)
     }
 
