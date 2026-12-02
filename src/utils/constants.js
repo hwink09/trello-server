@@ -3,7 +3,7 @@ import { env } from '#src/config/environment.js'
 // Những domain được phép truy cập tới tài nguyên của Server
 export const WHITELIST_DOMAINS = [
   'http://localhost:5173',
-  'https://trello-web-three-gamma.vercel.app'
+  'https://hwink-trello-web-six.vercel.app'
 ]
 
 export const BOARD_TYPES = {
