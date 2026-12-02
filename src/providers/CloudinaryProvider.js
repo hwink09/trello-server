@@ -20,8 +20,11 @@ const streamUpload = (fileBuffer, folderName) => {
     const stream = cloudinaryV2.uploader.upload_stream(
       { folder: folderName },
       (err, result) => {
-        if (err) reject(err)
-        else resolve(result)
+        if (err) {
+          reject(err)
+        } else {
+          resolve(result)
+        }
       }
     )
     // Thực hiện upload bằng cách đẩy buffer vào luồng (stream)

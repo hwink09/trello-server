@@ -9,6 +9,7 @@ export default [
       globals: globals.nodeBuiltin
     },
     rules: {
+      curly: ['error', 'all'],
       'no-console': 'warn',
       'no-extra-boolean-cast': 'off',
       'no-lonely-if': 'warn',

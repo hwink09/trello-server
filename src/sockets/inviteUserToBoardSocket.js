@@ -8,9 +8,13 @@ const userRoom = (userId) => `user:${userId}`
 export const authenticateInvitationSockets = (io) => {
   io.use((socket, next) => {
     parseCookies(socket.request, {}, (error) => {
-      if (error) return next(error)
+      if (error) {
+        return next(error)
+      }
       try {
-        const { _id, exp } = authMiddleware.verifyAccessToken(socket.request.cookies?.accessToken)
+        const { _id, exp } = authMiddleware.verifyAccessToken(
+          socket.request.cookies?.accessToken
+        )
         socket.data.userId = _id
         socket.data.expiresAt = exp * 1000
         next()
@@ -25,7 +29,10 @@ export const authenticateInvitationSockets = (io) => {
   io.on('connection', (socket) => {
     socket.join(userRoom(socket.data.userId))
     // Phiên socket hết hạn cùng JWT; client kiểm tra phiên trước khi kết nối lại.
-    const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.expiresAt - Date.now()))
+    const expiry = setTimeout(
+      () => socket.disconnect(true),
+      Math.max(0, socket.data.expiresAt - Date.now())
+    )
     socket.on('disconnect', () => clearTimeout(expiry))
   })
 }

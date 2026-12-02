@@ -120,7 +120,7 @@ const findByUser = async (userId) => {
           localField: 'inviterId', // Người đi mời
           foreignField: '_id',
           as: 'inviter',
-          pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
+          pipeline: [{ $project: userModel.PRIVATE_FIELDS_PROJECTION }]
         }
       },
       {
@@ -129,7 +129,7 @@ const findByUser = async (userId) => {
           localField: 'inviteeId', // Người được mời
           foreignField: '_id',
           as: 'invitee',
-          pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
+          pipeline: [{ $project: userModel.PRIVATE_FIELDS_PROJECTION }]
         }
       },
       {

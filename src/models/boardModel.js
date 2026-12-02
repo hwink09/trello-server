@@ -165,7 +165,7 @@ const getDetails = async (userId, boardId) => {
           as: 'owners',
           // pipeline trong lookup là để xử lí một hoặc nhiều luồng cần thiết
           // $project: để lọc những trường cần thiết bằng cách gán giá trị bằng 0
-          pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
+          pipeline: [{ $project: userModel.PRIVATE_FIELDS_PROJECTION }]
         }
       },
       {
@@ -174,7 +174,7 @@ const getDetails = async (userId, boardId) => {
           localField: 'memberIds',
           foreignField: '_id',
           as: 'members',
-          pipeline: [{ $project: { password: 0, verifyToken: 0 } }]
+          pipeline: [{ $project: userModel.PRIVATE_FIELDS_PROJECTION }]
         }
       }
     ])
@@ -213,7 +213,9 @@ const pullColumnOrderIds = async (column, session) => {
 const update = async (boardId, updateData, session) => {
   // Lọc những cái field mà chúng ta không cho phép cập nhật linh tinh
   Object.keys(updateData).forEach((fieldName) => {
-    if (INVALID_UPDATE_FIELDS.includes(fieldName)) delete updateData[fieldName]
+    if (INVALID_UPDATE_FIELDS.includes(fieldName)) {
+      delete updateData[fieldName]
+    }
   })
 
   // Đối với những dữ liệu liên quan đến ObjectId, biến đổi ở đây

@@ -38,7 +38,7 @@ export const emailVerificationTemplate = ({ username, email, verificationLink })
 
               <p style="margin:0 0 12px; word-wrap:break-word; overflow-wrap:anywhere;">Hi <strong style="color:#0F172A;">${safeUsername}</strong>,</p>
               <p style="margin:0 0 12px;">Welcome to Hwink Trello! You're one step closer to organizing your projects, collaborating with your team, and getting things done.</p>
-              <p style="margin:0 0 24px;">Confirm your email address to activate your account.</p>
+              <p style="margin:0 0 24px;">Confirm your email address to activate your account. This link expires in 24 hours.</p>
 
               <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                 <tr>

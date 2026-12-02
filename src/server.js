@@ -42,9 +42,10 @@ const START_SERVER = async () => {
   const io = new Server(server, {
     cors: corsOptions,
     // Kiểm tra Origin cho cả kết nối WebSocket.
-    allowRequest: (req, callback) => corsOptions.origin(req.headers.origin, (error, allowed) => {
-      callback(null, !error && allowed)
-    }),
+    allowRequest: (req, callback) =>
+      corsOptions.origin(req.headers.origin, (error, allowed) => {
+        callback(null, !error && allowed)
+      }),
     transports: ['polling', 'websocket'],
     // Tăng thời gian chờ khi Render tạm ngưng dịch vụ.
     pingTimeout: 60000,
@@ -74,7 +75,9 @@ const START_SERVER = async () => {
 
   // Đóng Socket.IO và HTTP trước khi ngắt kết nối MongoDB.
   const shutdown = async (exitCode) => {
-    if (shuttingDown) return
+    if (shuttingDown) {
+      return
+    }
     shuttingDown = true
     process.exitCode = exitCode
     console.log('4. Server is shutting down...')
@@ -116,7 +119,9 @@ try {
   console.log('2. Connected to MongoDB Atlas!')
   await userModel.ensureIndexes().catch((error) => {
     if (error.code === 11000) {
-      console.error('Cannot enforce unique user emails. Resolve duplicate user records before starting the server.')
+      console.error(
+        'Cannot enforce unique user emails. Resolve duplicate user records before starting the server.'
+      )
     }
     throw error
   })

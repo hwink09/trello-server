@@ -42,7 +42,9 @@ const getBoards = (userId, page, itemsPerPage, queryFilter) =>
 // Lấy chi tiết board và gắn card vào column tương ứng
 const getDetails = async (userId, boardId) => {
   const board = await boardModel.getDetails(userId, boardId)
-  if (!board) throw new ApiError(StatusCodes.NOT_FOUND, 'Board not found')
+  if (!board) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Board not found')
+  }
 
   const { cards, ...boardDetails } = board
   return {

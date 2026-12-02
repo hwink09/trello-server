@@ -17,8 +17,25 @@ const refreshCookie = { ...accessCookie, path: '/v1/users' }
 
 // Đăng ký tài khoản
 const createNew = async (req, res) => {
-  const createdUser = await userService.createNew(req.body)
-  res.status(StatusCodes.CREATED).json(createdUser)
+  const { user, verificationEmailSent } = await userService.createNew(req.body)
+  if (!verificationEmailSent) {
+    return res.status(StatusCodes.BAD_GATEWAY).json({
+      statusCode: StatusCodes.BAD_GATEWAY,
+      code: 'VERIFICATION_EMAIL_SEND_FAILED',
+      message: 'Your account was created, but we could not send the verification email. Please request a new email.',
+      accountCreated: true,
+      verificationEmailSent: false
+    })
+  }
+  res.status(StatusCodes.CREATED).json(user)
+}
+
+// Gửi lại email xác minh nếu tài khoản chưa được xác minh
+const resendVerificationEmail = async (req, res) => {
+  await userService.resendVerificationEmail(req.body)
+  res.status(StatusCodes.ACCEPTED).json({
+    message: 'If your account requires verification, a verification email will be sent.'
+  })
 }
 
 // Xác minh email và kích hoạt tài khoản
@@ -62,7 +79,9 @@ const refreshToken = async (req, res) => {
     res.cookie('accessToken', accessToken, { ...accessCookie, maxAge: remainingMs })
     res.sendStatus(StatusCodes.NO_CONTENT)
   } catch (error) {
-    if (error.statusCode === StatusCodes.FORBIDDEN) clearSessionCookies(res)
+    if (error.statusCode === StatusCodes.FORBIDDEN) {
+      clearSessionCookies(res)
+    }
     throw error
   }
 }
@@ -85,6 +104,7 @@ const update = async (req, res) => {
 
 export const userController = {
   createNew,
+  resendVerificationEmail,
   verifyAccount,
   login,
   logout,

@@ -77,11 +77,15 @@ const findOneById = async (cardId, session) => {
 const update = async (cardId, updateData, session) => {
   // Lọc những cái field mà chúng ta không cho phép cập nhật linh tinh
   Object.keys(updateData).forEach((fieldName) => {
-    if (INVALID_UPDATE_FIELDS.includes(fieldName)) delete updateData[fieldName]
+    if (INVALID_UPDATE_FIELDS.includes(fieldName)) {
+      delete updateData[fieldName]
+    }
   })
 
   // Đối với những dữ liệu liên quan đến ObjectId, biến đổi ở đây
-  if (updateData.columnId) updateData.columnId = new ObjectId(updateData.columnId)
+  if (updateData.columnId) {
+    updateData.columnId = new ObjectId(updateData.columnId)
+  }
 
   const result = await GET_DB()
     .collection(CARD_COLLECTION_NAME)

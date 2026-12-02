@@ -2,7 +2,7 @@ import Joi from 'joi'
 import { ObjectId } from 'mongodb'
 
 import { GET_DB } from '#src/config/mongodb.js'
-import { USER_ROLES } from '#src/utils/constants.js'
+import { EMAIL_VERIFICATION, USER_ROLES } from '#src/utils/constants.js'
 import { EMAIL_RULE, EMAIL_RULE_MESSAGE } from '#src/utils/validators.js'
 
 // Define Collection (name & schema)
@@ -20,14 +20,30 @@ const USER_COLLECTION_SCHEMA = Joi.object({
 
   isActive: Joi.boolean().default(false),
   verifyToken: Joi.string(),
+  verifyTokenExpiresAt: Joi.date(),
+  verificationEmailPendingUntil: Joi.date(),
+  verificationResendAttempts: Joi.array().items(Joi.date()).max(EMAIL_VERIFICATION.MAX_RESENDS),
 
   createdAt: Joi.date().timestamp('javascript').default(Date.now),
   updatedAt: Joi.date().timestamp('javascript').default(null),
   _destroy: Joi.boolean().default(false)
 })
 
-// Chỉ định ra những Fields mà chúng ta không muốn cho phép cập nhật trong hàm update()
-const INVALID_UPDATE_FIELDS = ['_id', 'email', 'username', 'createdAt', 'isActive', 'verifyToken']
+const PRIVATE_FIELDS_PROJECTION = {
+  password: 0,
+  verifyToken: 0,
+  verifyTokenExpiresAt: 0,
+  verificationEmailSentAt: 0, // Dữ liệu từ phiên bản trước.
+  verificationEmailPendingUntil: 0,
+  verificationResendAttempts: 0
+}
+// Cho phép đổi mật khẩu qua update(), giữ các trường xác minh nội bộ.
+const INVALID_UPDATE_FIELDS = [
+  '_id', 'email', 'username', 'createdAt', 'isActive',
+  ...Object.keys(PRIVATE_FIELDS_PROJECTION).filter((field) => field !== 'password')
+]
+const eligibleForVerification = { isActive: { $ne: true }, _destroy: { $ne: true } }
+const lastResendIndex = EMAIL_VERIFICATION.MAX_RESENDS - 1
 
 const ensureIndexes = () => GET_DB()
   .collection(USER_COLLECTION_NAME)
@@ -47,16 +63,67 @@ const createNew = async (data) => {
   return { ...validData, _id: insertedId }
 }
 
-const deleteUnverified = (userId, verifyToken) => GET_DB()
-  .collection(USER_COLLECTION_NAME)
-  .deleteOne({ _id: userId, isActive: false, verifyToken })
-
 const activate = (email, verifyToken) => GET_DB()
   .collection(USER_COLLECTION_NAME)
   .findOneAndUpdate(
-    { email, isActive: { $ne: true }, verifyToken },
-    { $set: { isActive: true, verifyToken: null } },
+    { email, ...eligibleForVerification, verifyToken, verifyTokenExpiresAt: { $gt: new Date() } },
+    {
+      $set: { isActive: true },
+      $unset: {
+        verifyToken: '',
+        verifyTokenExpiresAt: '',
+        verificationEmailSentAt: '',
+        verificationEmailPendingUntil: '',
+        verificationResendAttempts: ''
+      }
+    },
     { returnDocument: 'after' }
+  )
+
+const reserveVerificationResend = (email, now) => {
+  const cooldownStart = new Date(now.getTime() - EMAIL_VERIFICATION.RESEND_COOLDOWN_MS)
+  const windowStart = new Date(now.getTime() - EMAIL_VERIFICATION.RESEND_WINDOW_MS)
+
+  // Khi đủ năm lần thử, phần tử đầu tiên là lần cũ nhất trong năm lần gần đây.
+  return GET_DB().collection(USER_COLLECTION_NAME).findOneAndUpdate(
+    {
+      email,
+      ...eligibleForVerification,
+      verificationEmailPendingUntil: { $not: { $gt: now } },
+      verificationEmailSentAt: { $not: { $gt: cooldownStart } },
+      verificationResendAttempts: { $not: { $gt: cooldownStart } },
+      $or: [
+        { [`verificationResendAttempts.${lastResendIndex}`]: { $exists: false } },
+        { 'verificationResendAttempts.0': { $lte: windowStart } }
+      ]
+    },
+    {
+      $push: { verificationResendAttempts: { $each: [now], $slice: -EMAIL_VERIFICATION.MAX_RESENDS } },
+      $unset: { verificationEmailPendingUntil: '', verificationEmailSentAt: '' }
+    },
+    { projection: { email: 1, username: 1 }, returnDocument: 'after' }
+  )
+}
+
+const finishRegistrationEmail = (userId, pendingUntil, sent) => GET_DB()
+  .collection(USER_COLLECTION_NAME)
+  .updateOne(
+    { _id: userId, ...eligibleForVerification, verificationEmailPendingUntil: pendingUntil },
+    sent
+      ? { $set: { verificationEmailPendingUntil: new Date(Date.now() + EMAIL_VERIFICATION.RESEND_COOLDOWN_MS) } }
+      : { $unset: { verificationEmailPendingUntil: '' } }
+  )
+
+// Chỉ lần gửi lại mới nhất được thay token.
+const replaceVerificationToken = (userId, attempt, tokenFields) => GET_DB()
+  .collection(USER_COLLECTION_NAME)
+  .updateOne(
+    {
+      _id: userId,
+      ...eligibleForVerification,
+      $expr: { $eq: [{ $arrayElemAt: ['$verificationResendAttempts', -1] }, attempt] }
+    },
+    { $set: tokenFields }
   )
 
 const findOneById = async (userId) => {
@@ -107,10 +174,13 @@ export const userModel = {
   USER_COLLECTION_NAME,
   USER_COLLECTION_SCHEMA,
   USER_ROLES,
+  PRIVATE_FIELDS_PROJECTION,
   ensureIndexes,
   createNew,
-  deleteUnverified,
   activate,
+  reserveVerificationResend,
+  finishRegistrationEmail,
+  replaceVerificationToken,
   findOneById,
   findOneByEmail,
   update

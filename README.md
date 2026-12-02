@@ -29,7 +29,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 
 ### User Management
 
-- ✅ User registration with immediate account activation
+- ✅ User registration with email verification before activation
 - ✅ Secure authentication with JWT (Access & Refresh Tokens)
 - ✅ HTTP-only cookie-based token storage
 - ✅ Profile management with avatar upload
@@ -268,6 +268,36 @@ Enable the Gmail API in the Google Cloud project and grant offline access to the
 Google refresh tokens issued for an external OAuth app in **Testing** expire after seven days when using Gmail scopes. For ongoing production delivery, move the OAuth app to **In Production**, obtain a fresh token for the sender, and update `GOOGLE_REFRESH_TOKEN` in Render. [Google OAuth refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
 
 The backend creates a unique index on `users.email` at startup to prevent concurrent registrations from sending duplicate messages. The MongoDB account needs permission to create the index. If an existing database contains duplicate email values, reconcile those records before deploying.
+
+### Email Verification API
+
+Registration, login, verification, and resend trim surrounding whitespace in email addresses and preserve the stored casing for compatibility.
+
+| Endpoint | JSON request | Response |
+| --- | --- | --- |
+| `POST /v1/users/register` | `{ "email": "user@example.com", "password": "Password123" }` | `201` with the existing public user object after Gmail accepts the message. `409` for a duplicate email or `422` for invalid input. |
+| `POST /v1/users/resend-verification` | `{ "email": "user@example.com" }` | `202` with the same generic message for all account-level outcomes. `422` for invalid input or `429` with `Retry-After` in seconds for the IP limit. |
+| `PUT /v1/users/verify` | `{ "email": "user@example.com", "token": "<token-from-link>" }` | `200` with the public user object after activation. `404` for a missing or deleted account, `406` for an invalid, expired, or consumed token or an already active account, or `422` for invalid input. |
+
+When registration creates an account and email submission fails, it returns `502`. The client can offer resend when it receives `code: "VERIFICATION_EMAIL_SEND_FAILED"`.
+
+```json
+{
+  "statusCode": 502,
+  "code": "VERIFICATION_EMAIL_SEND_FAILED",
+  "message": "Your account was created, but we could not send the verification email. Please request a new email.",
+  "accountCreated": true,
+  "verificationEmailSent": false
+}
+```
+
+The resend acknowledgement is `{ "message": "If your account requires verification, a verification email will be sent." }`. It covers ineligible accounts, account cooldowns, hourly limits, and delivery failures. Requests that reach Gmail can take longer than requests blocked by account limits. MongoDB enforces 60 seconds between resend attempts and up to five attempts in a rolling hour, including failures. A failed registration email can be retried as soon as the registration cooldown is cleared.
+
+`express-rate-limit` allows 30 requests per 15 minutes per IP on each server instance. Express uses the connection IP with its default proxy settings. Requests reaching the app through the same Render proxy can therefore share a rate limit.
+
+Verification links retain `/account/verification?token=…&email=…`. New tokens are hashed at rest, expire after 24 hours, and are consumed atomically on activation. Legacy inactive users whose records lack an expiration must request a new link. Existing active accounts can keep signing in.
+
+Resend replaces the old token after Gmail acknowledges the send and MongoDB records the result. The previous token can still verify the account during the send if it is valid. If Gmail accepts a resend but its response is lost, or the MongoDB update fails after acceptance, the new link may arrive while the previous token remains current. A user can request another link once eligible.
 
 ---
 
