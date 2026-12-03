@@ -52,7 +52,7 @@ Router.get('/me', authMiddleware.isAuthorized, userController.getSession)
 Router.put(
   '/update',
   authMiddleware.isAuthorized,
-  multerUploadMiddleware.upload.single('avatar'),
+  multerUploadMiddleware.singleImage('avatar', 3),
   userValidation.update,
   userController.update
 )

@@ -17,7 +17,8 @@ Router.post('/', cardValidation.createNew, cardController.createNew)
 // Cập nhật card
 Router.put(
   '/:id',
-  multerUploadMiddleware.upload.single('cardCover'),
+  cardController.authorizeCoverUpload,
+  multerUploadMiddleware.singleImage('cardCover'),
   cardValidation.update,
   cardController.update
 )

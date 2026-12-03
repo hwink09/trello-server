@@ -10,6 +10,13 @@ const createNew = async (req, res) => {
   res.status(StatusCodes.CREATED).json(createdCard)
 }
 
+const authorizeCoverUpload = async (req, res, next) => {
+  if (req.is('multipart/*')) {
+    await cardService.requireCardAccess(req.jwtDecoded._id, req.params.id)
+  }
+  next()
+}
+
 // Cập nhật card
 const update = async (req, res) => {
   const userId = req.jwtDecoded._id
@@ -28,4 +35,4 @@ const deleteItem = async (req, res) => {
   res.status(StatusCodes.OK).json(result)
 }
 
-export const cardController = { createNew, update, deleteItem }
+export const cardController = { createNew, authorizeCoverUpload, update, deleteItem }

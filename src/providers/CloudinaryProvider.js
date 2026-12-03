@@ -18,12 +18,14 @@ const streamUpload = (fileBuffer, folderName) => {
   return new Promise((resolve, reject) => {
     // Tạo một luồng (stream) upload lên Cloudinary
     const stream = cloudinaryV2.uploader.upload_stream(
-      { folder: folderName },
+      { folder: folderName, resource_type: 'image', allowed_formats: ['jpg', 'jpeg', 'png'] },
       (err, result) => {
         if (err) {
           reject(err)
-        } else {
+        } else if (result?.secure_url) {
           resolve(result)
+        } else {
+          reject(new Error('Image upload did not return a secure URL'))
         }
       }
     )

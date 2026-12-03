@@ -32,10 +32,14 @@ const createNew = (userId, reqBody) =>
     return card
   })
 
+const requireCardAccess = async (userId, cardId) => {
+  const card = await requireCard(cardId)
+  return boardService.requireBoardAccess(userId, card.boardId)
+}
+
 // Cập nhật nội dung, ảnh bìa, bình luận hoặc thành viên của card
 const update = async (userId, cardId, reqBody, coverBuffer) => {
-  const card = await requireCard(cardId)
-  const board = await boardService.requireBoardAccess(userId, card.boardId)
+  const board = await requireCardAccess(userId, cardId)
   const { commentToAdd, incomingMemberInfo } = reqBody
   let updatedCard
 
@@ -91,4 +95,4 @@ const deleteItem = (userId, cardId) =>
     return { deleteResult: 'Card deleted successfully!' }
   })
 
-export const cardService = { createNew, update, deleteItem }
+export const cardService = { createNew, requireCardAccess, update, deleteItem }
