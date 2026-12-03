@@ -90,8 +90,8 @@ const getBoards = async (userId, page, itemsPerPage, queryFilter) => {
     .aggregate(
       [
         { $match: { $and: queryConditions } },
-        // Sort title của board theo A-Z (mặc định sẽ bị chữ B hoa đứng trước a thường theo chuẫn ASCII)
-        { $sort: { title: 1 } },
+        // Sort title của board theo A-Z và dùng _id để giữ thứ tự khi trùng title.
+        { $sort: { title: 1, _id: 1 } },
         // $facet để xử lí nhiều luồng trong một query
         {
           $facet: {
