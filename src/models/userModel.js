@@ -7,6 +7,8 @@ import { EMAIL_RULE, EMAIL_RULE_MESSAGE } from '#src/utils/validators.js'
 
 // Define Collection (name & schema)
 const USER_COLLECTION_NAME = 'users'
+const resendTokenLimit = Math.ceil(EMAIL_VERIFICATION.TOKEN_TTL_MS / EMAIL_VERIFICATION.RESEND_WINDOW_MS)
+  * EMAIL_VERIFICATION.MAX_RESENDS
 const USER_COLLECTION_SCHEMA = Joi.object({
   email: Joi.string().required().pattern(EMAIL_RULE).message(EMAIL_RULE_MESSAGE),
   password: Joi.string().required(),
@@ -23,6 +25,10 @@ const USER_COLLECTION_SCHEMA = Joi.object({
   verifyTokenExpiresAt: Joi.date(),
   verificationEmailPendingUntil: Joi.date(),
   verificationResendAttempts: Joi.array().items(Joi.date()).max(EMAIL_VERIFICATION.MAX_RESENDS),
+  verificationResendTokens: Joi.array().items(Joi.object({
+    hash: Joi.string().required(),
+    expiresAt: Joi.date().required()
+  })).max(resendTokenLimit),
 
   createdAt: Joi.date().timestamp('javascript').default(Date.now),
   updatedAt: Joi.date().timestamp('javascript').default(null),
@@ -35,7 +41,8 @@ const PRIVATE_FIELDS_PROJECTION = {
   verifyTokenExpiresAt: 0,
   verificationEmailSentAt: 0, // Dữ liệu từ phiên bản trước.
   verificationEmailPendingUntil: 0,
-  verificationResendAttempts: 0
+  verificationResendAttempts: 0,
+  verificationResendTokens: 0
 }
 // Cho phép đổi mật khẩu qua update(), giữ các trường xác minh nội bộ.
 const INVALID_UPDATE_FIELDS = [
@@ -66,7 +73,14 @@ const createNew = async (data) => {
 const activate = (email, verifyToken) => GET_DB()
   .collection(USER_COLLECTION_NAME)
   .findOneAndUpdate(
-    { email, ...eligibleForVerification, verifyToken, verifyTokenExpiresAt: { $gt: new Date() } },
+    {
+      email,
+      ...eligibleForVerification,
+      $or: [
+        { verifyToken, verifyTokenExpiresAt: { $gt: new Date() } },
+        { verificationResendTokens: { $elemMatch: { hash: verifyToken, expiresAt: { $gt: new Date() } } } }
+      ]
+    },
     {
       $set: { isActive: true },
       $unset: {
@@ -74,13 +88,14 @@ const activate = (email, verifyToken) => GET_DB()
         verifyTokenExpiresAt: '',
         verificationEmailSentAt: '',
         verificationEmailPendingUntil: '',
-        verificationResendAttempts: ''
+        verificationResendAttempts: '',
+        verificationResendTokens: ''
       }
     },
     { returnDocument: 'after' }
   )
 
-const reserveVerificationResend = (email, now) => {
+const reserveVerificationResend = (email, now, token) => {
   const cooldownStart = new Date(now.getTime() - EMAIL_VERIFICATION.RESEND_COOLDOWN_MS)
   const windowStart = new Date(now.getTime() - EMAIL_VERIFICATION.RESEND_WINDOW_MS)
 
@@ -98,7 +113,11 @@ const reserveVerificationResend = (email, now) => {
       ]
     },
     {
-      $push: { verificationResendAttempts: { $each: [now], $slice: -EMAIL_VERIFICATION.MAX_RESENDS } },
+      $push: {
+        verificationResendAttempts: { $each: [now], $slice: -EMAIL_VERIFICATION.MAX_RESENDS },
+        // The cooldown and hourly limit bound the count of candidates within the token lifetime.
+        verificationResendTokens: { $each: [token], $slice: -resendTokenLimit }
+      },
       $unset: { verificationEmailPendingUntil: '', verificationEmailSentAt: '' }
     },
     { projection: { email: 1, username: 1 }, returnDocument: 'after' }
@@ -123,7 +142,7 @@ const replaceVerificationToken = (userId, attempt, tokenFields) => GET_DB()
       ...eligibleForVerification,
       $expr: { $eq: [{ $arrayElemAt: ['$verificationResendAttempts', -1] }, attempt] }
     },
-    { $set: tokenFields }
+    { $set: tokenFields, $unset: { verificationResendTokens: '' } }
   )
 
 const findOneById = async (userId) => {

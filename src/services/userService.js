@@ -100,25 +100,29 @@ const createNew = async ({ email, password }) => {
 
 const resendVerificationEmail = async ({ email }) => {
   const attempt = new Date()
-  const user = await userModel.reserveVerificationResend(email, attempt)
+  const token = randomUUID()
+  const hash = hashVerificationToken(token)
+  const expiresAt = new Date(attempt.getTime() + EMAIL_VERIFICATION.TOKEN_TTL_MS)
+  const user = await userModel.reserveVerificationResend(email, attempt, { hash, expiresAt })
   if (!user) {
     return
   }
 
-  const token = randomUUID()
+  // Keep the earlier link and the stored candidate when delivery is uncertain.
   if (!(await sendVerificationEmail(user, token))) {
     return
   }
 
-  await userModel
-    .replaceVerificationToken(user._id, attempt, {
-      verifyToken: hashVerificationToken(token),
-      verifyTokenExpiresAt: new Date(Date.now() + EMAIL_VERIFICATION.TOKEN_TTL_MS)
+  try {
+    await userModel.replaceVerificationToken(user._id, attempt, {
+      verifyToken: hash,
+      verifyTokenExpiresAt: expiresAt
     })
-    .catch(() => {
-      // eslint-disable-next-line no-console
-      console.error('Could not save the replacement verification token')
-    })
+  } catch {
+    // The candidate remains usable even if finalization fails.
+    // eslint-disable-next-line no-console
+    console.error('Could not finalize the replacement verification token')
+  }
 }
 
 // Kích hoạt tài khoản bằng mã xác minh email
