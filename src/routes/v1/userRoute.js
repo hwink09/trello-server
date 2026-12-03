@@ -9,19 +9,21 @@ import { userValidation } from '#src/validations/userValidation.js'
 
 const Router = express.Router()
 
-const verificationRateLimiter = rateLimit({
+const accountRateLimitOptions = {
   windowMs: 15 * 60 * 1000,
-  limit: 30,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: {
     statusCode: StatusCodes.TOO_MANY_REQUESTS,
     message: 'Too many requests. Please try again later.'
   }
-})
+}
+const loginRateLimiter = rateLimit({ ...accountRateLimitOptions, limit: 30 })
+const registrationRateLimiter = rateLimit({ ...accountRateLimitOptions, limit: 10 })
+const verificationRateLimiter = rateLimit({ ...accountRateLimitOptions, limit: 30 })
 
 // Đăng ký tài khoản
-Router.post('/register', userValidation.createNew, userController.createNew)
+Router.post('/register', registrationRateLimiter, userValidation.createNew, userController.createNew)
 
 // Gửi lại email xác minh nếu tài khoản chưa được xác minh
 Router.post(
@@ -35,7 +37,7 @@ Router.post(
 Router.put('/verify', userValidation.verifyAccount, userController.verifyAccount)
 
 // Đăng nhập
-Router.post('/login', userValidation.login, userController.login)
+Router.post('/login', loginRateLimiter, userValidation.login, userController.login)
 
 // Đăng xuất
 Router.delete('/logout', userController.logout)

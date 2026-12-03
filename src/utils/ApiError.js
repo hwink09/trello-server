@@ -12,6 +12,7 @@ class ApiError extends Error {
 
     // Gán thêm http status code của chúng ta ở đây
     this.statusCode = statusCode
+    this.code = options?.code
 
     // Ghi lại Stack Trace (dấu vết ngăn xếp) để thuận tiện cho việc debug
     Error.captureStackTrace(this, this.constructor)

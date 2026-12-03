@@ -13,6 +13,10 @@ import ApiError from '#src/utils/ApiError.js'
 import { EMAIL_VERIFICATION, WEBSITE_DOMAIN } from '#src/utils/constants.js'
 import { pickUser } from '#src/utils/formatters.js'
 
+const PASSWORD_HASH_ROUNDS = 8
+// Keep the bcrypt work for an unknown account consistent with the configured hash cost.
+const dummyPasswordHash = bcryptjs.hashSync('Unused login comparison value', PASSWORD_HASH_ROUNDS)
+
 const hashVerificationToken = (token) =>
   createHash('sha256').update(token).digest('hex')
 
@@ -57,7 +61,7 @@ const createNew = async ({ email, password }) => {
   }
 
   const nameFromEmail = email.split('@')[0]
-  const hashedPassword = await bcryptjs.hash(password, 8)
+  const hashedPassword = await bcryptjs.hash(password, PASSWORD_HASH_ROUNDS)
   const token = randomUUID()
   const now = Date.now()
   const pendingUntil = new Date(now + EMAIL_VERIFICATION.RESEND_COOLDOWN_MS)
@@ -144,22 +148,16 @@ const verifyAccount = async ({ email, token }) => {
 // Xác thực tài khoản và phát hành token cho phiên đăng nhập
 const login = async ({ email, password }) => {
   const user = await userModel.findOneByEmail(email)
+  const isPasswordValid = await bcryptjs.compare(password, user?.password ?? dummyPasswordHash)
 
-  if (!user) {
-    throw new ApiError(StatusCodes.NOT_FOUND, 'Email or password is incorrect!')
+  if (!user || user._destroy || !isPasswordValid) {
+    throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Email or password is incorrect!')
   }
 
-  if (!user.isActive || user._destroy) {
-    throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account is not active!')
-  }
-
-  const isPasswordValid = await bcryptjs.compare(password, user.password)
-
-  if (!isPasswordValid) {
-    throw new ApiError(
-      StatusCodes.NOT_ACCEPTABLE,
-      'Your email or password is incorrect!'
-    )
+  if (!user.isActive) {
+    throw new ApiError(StatusCodes.NOT_ACCEPTABLE, 'Account is not active!', {
+      code: 'ACCOUNT_VERIFICATION_REQUIRED'
+    })
   }
 
   // Hai token có mục đích và thời hạn riêng.
@@ -270,7 +268,7 @@ const update = async (userId, reqBody, avatarBuffer) => {
       )
     }
 
-    const password = await bcryptjs.hash(newPassword, 8)
+    const password = await bcryptjs.hash(newPassword, PASSWORD_HASH_ROUNDS)
 
     return pickUser(await userModel.update(userId, { password }))
   }

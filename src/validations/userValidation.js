@@ -18,10 +18,23 @@ const existingEmail = Joi.string()
 const mailbox = existingEmail
   .email({ tlds: { allow: false } })
   .messages({ 'string.email': EMAIL_RULE_MESSAGE })
-const password = Joi.string()
-  .required()
+const existingPassword = Joi.string()
   .pattern(PASSWORD_RULE)
-  .message(PASSWORD_RULE_MESSAGE)
+  .messages({ 'string.pattern.base': PASSWORD_RULE_MESSAGE })
+
+// Only new credentials use the byte limit. Existing hashes may come from longer inputs.
+const newPassword = existingPassword.custom((value, helpers) => {
+  if (/[\uD800-\uDFFF]/u.test(value)) {
+    return helpers.error('password.unicode')
+  }
+  if (Buffer.byteLength(value, 'utf8') > 72) {
+    return helpers.error('password.maxBytes')
+  }
+  return value
+}).messages({
+  'password.unicode': 'Password contains invalid Unicode.',
+  'password.maxBytes': 'Password must be 72 UTF-8 bytes or fewer.'
+})
 
 const validateAuthBody = (schema) => async (req, res, next) => {
   try {
@@ -34,7 +47,7 @@ const validateAuthBody = (schema) => async (req, res, next) => {
   next()
 }
 
-const createNew = validateAuthBody(Joi.object({ email: mailbox, password }))
+const createNew = validateAuthBody(Joi.object({ email: mailbox, password: newPassword.required() }))
 const resendVerificationEmail = validateAuthBody(Joi.object({ email: mailbox }))
 const verifyAccount = validateAuthBody(
   Joi.object({
@@ -42,17 +55,13 @@ const verifyAccount = validateAuthBody(
     token: Joi.string().required()
   })
 )
-const login = validateAuthBody(Joi.object({ email: existingEmail, password }))
+const login = validateAuthBody(Joi.object({ email: existingEmail, password: existingPassword.required() }))
 
 const update = async (req, res, next) => {
   const correctCondition = Joi.object({
     displayName: Joi.string().max(100).trim().strict(),
-    current_password: Joi.string()
-      .pattern(PASSWORD_RULE)
-      .message(`current_password: ${PASSWORD_RULE_MESSAGE}`),
-    new_password: Joi.string()
-      .pattern(PASSWORD_RULE)
-      .message(`new_password: ${PASSWORD_RULE_MESSAGE}`)
+    current_password: existingPassword,
+    new_password: newPassword
   })
     .and('current_password', 'new_password')
     .oxor('displayName', 'new_password')

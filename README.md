@@ -275,9 +275,12 @@ The backend creates a unique index on `users.email` at startup to prevent concur
 
 Registration, login, verification, and resend trim surrounding whitespace in email addresses and preserve the stored casing for compatibility.
 
+New passwords supplied during registration or password change keep the existing composition rules and must fit in 72 UTF-8 bytes. Multibyte characters count toward the byte limit. Login and current-password checks preserve the existing comparison behavior for accounts created before the cap.
+
 | Endpoint | JSON request | Response |
 | --- | --- | --- |
-| `POST /v1/users/register` | `{ "email": "user@example.com", "password": "Password123" }` | `201` with the existing public user object after Gmail accepts the message. `409` for a duplicate email or `422` for invalid input. |
+| `POST /v1/users/register` | `{ "email": "user@example.com", "password": "Password123" }` | `201` with the existing public user object after Gmail accepts the message. `409` for a duplicate email, `422` for invalid input, or `429` when rate limited. |
+| `POST /v1/users/login` | `{ "email": "user@example.com", "password": "Password123" }` | `200` with the public user object and HttpOnly session cookies. Invalid credentials return the same generic `406`. Valid credentials for an account awaiting verification return `406` with `code: "ACCOUNT_VERIFICATION_REQUIRED"`. Malformed input returns `422` and rate-limited requests return `429`. |
 | `POST /v1/users/resend-verification` | `{ "email": "user@example.com" }` | `202` with the same generic message for all account-level outcomes. `422` for invalid input or `429` with `Retry-After` in seconds for the IP limit. |
 | `PUT /v1/users/verify` | `{ "email": "user@example.com", "token": "<token-from-link>" }` | `200` with the public user object after activation. `404` for a missing or deleted account, `406` for an invalid, expired, or consumed token or an already active account, or `422` for invalid input. |
 
@@ -295,7 +298,7 @@ When registration creates an account and email submission fails, it returns `502
 
 The resend acknowledgement is `{ "message": "If your account requires verification, a verification email will be sent." }`. It covers ineligible accounts, account cooldowns, hourly limits, and delivery failures. Requests that reach Gmail can take longer than requests blocked by account limits. MongoDB enforces 60 seconds between resend attempts and up to five attempts in a rolling hour, including failures. A failed registration email can be retried as soon as the registration cooldown is cleared.
 
-`express-rate-limit` allows 30 requests per 15 minutes per IP on each server instance. Express uses the connection IP with its default proxy settings. Requests reaching the app through the same Render proxy can therefore share a rate limit.
+Login, registration, and resend have separate per-instance rate limits of 30, 10, and 30 requests per 15 minutes per IP, respectively. A `429` includes `Retry-After` in seconds. Express still uses the connection IP with its default proxy settings. Requests reaching the app through the same Render proxy can share a budget. Verify the trusted proxy boundary before changing IP attribution.
 
 Verification links retain `/account/verification?token=…&email=…`. New tokens are hashed at rest, expire after 24 hours, and are consumed atomically on activation. Legacy inactive users whose records lack an expiration must request a new link. Existing active accounts can keep signing in.
 
