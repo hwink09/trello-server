@@ -27,6 +27,7 @@ const sendVerificationEmail = async ({ email, username }, token) => {
     const verificationUrl = new URL('/account/verification', WEBSITE_DOMAIN)
     if (
       !['http:', 'https:'].includes(verificationUrl.protocol) ||
+      (env.BUILD_MODE === 'production' && verificationUrl.protocol !== 'https:') ||
       verificationUrl.username ||
       verificationUrl.password
     ) {
@@ -145,7 +146,8 @@ const verifyAccount = async ({ email, token }) => {
 
   throw new ApiError(
     StatusCodes.NOT_ACCEPTABLE,
-    'Verification token is invalid or expired!'
+    'Verification token is invalid or expired!',
+    { code: 'VERIFICATION_TOKEN_INVALID' }
   )
 }
 

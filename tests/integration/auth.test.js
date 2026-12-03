@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import bcrypt from 'bcryptjs'
+import cors from 'cors'
 
 import { userService } from '#src/services/userService.js'
 import { userModel } from '#src/models/userModel.js'
@@ -83,6 +84,42 @@ test('login and registration have independent limits before validation', async (
     expect(Number(result.headers.get('retry-after')) > 0).toBeTruthy()
     expect((await limiterResult(handler, '192.0.2.16')).status).toBe(undefined)
   }
+})
+
+test('approved frontend requests can read Retry-After when resend is rate limited', async () => {
+  const route = userRoute.stack.find(layer => layer.route?.path === '/resend-verification').route
+  const limiter = route.stack[0].handle
+  for (let request = 0; request < 30; request++) {
+    expect((await limiterResult(limiter, '192.0.2.20')).status).toBeUndefined()
+  }
+  const limited = await limiterResult(limiter, '192.0.2.20')
+  expect(limited.status).toBe(429)
+  expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+
+  const headers = new Map()
+  await new Promise((resolve, reject) => {
+    cors(corsOptions)(
+      { method: 'POST', headers: { origin: 'http://localhost:5173' } },
+      {
+        getHeader: name => headers.get(name),
+        setHeader: (name, value) => headers.set(name, value)
+      },
+      error => error ? reject(error) : resolve()
+    )
+  })
+  expect(headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173')
+  expect(headers.get('Access-Control-Allow-Credentials')).toBe('true')
+  expect(headers.get('Access-Control-Expose-Headers')).toContain('Retry-After')
+})
+
+test('an invalid verification token keeps its legacy status and message with an additive code', async () => {
+  vi.spyOn(userModel, 'activate').mockResolvedValue(null)
+  vi.spyOn(userModel, 'findOneByEmail').mockResolvedValue({ email, isActive: false })
+  expect(await failureBody(() => userService.verifyAccount({ email, token: 'fixture' }))).toEqual({
+    statusCode: 406,
+    message: 'Verification token is invalid or expired!',
+    code: 'VERIFICATION_TOKEN_INVALID'
+  })
 })
 
 test('access, refresh, logout and CORS retain the local session contract', async () => {

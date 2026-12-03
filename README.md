@@ -293,7 +293,7 @@ New passwords supplied during registration or password change keep the existing 
 | `POST /v1/users/register` | `{ "email": "user@example.com", "password": "Password123" }` | `201` with the existing public user object after Gmail accepts the message. `409` for a duplicate email, `422` for invalid input, or `429` when rate limited. |
 | `POST /v1/users/login` | `{ "email": "user@example.com", "password": "Password123" }` | `200` with the public user object and HttpOnly session cookies. Invalid credentials return the same generic `406`. Valid credentials for an account awaiting verification return `406` with `code: "ACCOUNT_VERIFICATION_REQUIRED"`. Malformed input returns `422` and rate-limited requests return `429`. |
 | `POST /v1/users/resend-verification` | `{ "email": "user@example.com" }` | `202` with the same generic message for all account-level outcomes. `422` for invalid input or `429` with `Retry-After` in seconds for the IP limit. |
-| `PUT /v1/users/verify` | `{ "email": "user@example.com", "token": "<token-from-link>" }` | `200` with the public user object after activation. `404` for a missing or deleted account, `406` for an invalid, expired, or consumed token or an already active account, or `422` for invalid input. |
+| `PUT /v1/users/verify` | `{ "email": "user@example.com", "token": "<token-from-link>" }` | `200` with the public user object after activation. `404` for a missing or deleted account, `406` for an invalid or expired token (with `code: "VERIFICATION_TOKEN_INVALID"`) or an already active account, or `422` for invalid input. |
 
 When registration creates an account and email submission fails, it returns `502`. The client can offer resend when it receives `code: "VERIFICATION_EMAIL_SEND_FAILED"`.
 
@@ -309,9 +309,9 @@ When registration creates an account and email submission fails, it returns `502
 
 The resend acknowledgement is `{ "message": "If your account requires verification, a verification email will be sent." }`. It covers ineligible accounts, account cooldowns, hourly limits, and delivery failures. Requests that reach Gmail can take longer than requests blocked by account limits. MongoDB enforces 60 seconds between resend attempts and up to five attempts in a rolling hour, including failures. A failed registration email can be retried as soon as the registration cooldown is cleared.
 
-Login, registration, and resend have separate per-instance rate limits of 30, 10, and 30 requests per 15 minutes per IP, respectively. A `429` includes `Retry-After` in seconds. Express still uses the connection IP with its default proxy settings. Requests reaching the app through the same Render proxy can share a budget. Verify the trusted proxy boundary before changing IP attribution.
+Login, registration, and resend have separate per-instance rate limits of 30, 10, and 30 requests per 15 minutes per IP, respectively. A `429` includes `Retry-After` in seconds, exposed to the configured frontend origin through credentialed CORS. Express still uses the connection IP with its default proxy settings. Requests reaching the app through the same Render proxy can share a budget. Verify the trusted proxy boundary before changing IP attribution.
 
-Verification links retain `/account/verification?token=…&email=…`. New tokens are hashed at rest, expire after 24 hours, and are consumed atomically on activation. Legacy inactive users whose records lack an expiration must request a new link. Existing active accounts can keep signing in.
+Verification links retain `/account/verification?token=…&email=…`. Set `WEBSITE_DOMAIN_PRODUCTION` to the HTTPS frontend origin before starting delivery in production. HTTP verification links are rejected in production. New tokens are hashed at rest, expire after 24 hours, and are consumed atomically on activation. Legacy inactive users whose records lack an expiration must request a new link. Existing active accounts can keep signing in.
 
 Resend reserves the cooldown attempt and stores the candidate token hash and expiry in the same atomic write before calling Gmail. The previous valid link remains usable during delivery. A confirmed send promotes the latest candidate and retires older links. If delivery or promotion is uncertain, previously stored unexpired links are still eligible. The first successful verification consumes all links. Older servers do not read candidate hashes, so keep a compatible verifier available once the new resend flow has issued links.
 
@@ -340,6 +340,8 @@ If duplicates exist, agree which invitation remains pending and reconcile the re
 ### Server-to-Client Events
 
 #### User Invited Notification
+
+The event goes only to the authenticated recipient's room. Use the invitation `_id` to merge events with `GET /v1/invitations` and refresh the list on each connection to recover missing events. Reply through `PUT /v1/invitations/board/<id>` and apply the returned status to the same row.
 
 ```javascript
 socket.on("BE_USER_INVITED_TO_BOARD", (invitation) => {
