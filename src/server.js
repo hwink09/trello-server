@@ -11,6 +11,7 @@ import { corsOptions } from '#src/config/cors.js'
 import { env } from '#src/config/environment.js'
 import { CLOSE_DB, CONNECT_DB } from '#src/config/mongodb.js'
 import { errorHandlingMiddleware } from '#src/middlewares/errorHandlingMiddleware.js'
+import { invitationModel } from '#src/models/invitationModel.js'
 import { userModel } from '#src/models/userModel.js'
 import { APIs_V1 } from '#src/routes/v1/index.js'
 import { authenticateInvitationSockets } from '#src/sockets/inviteUserToBoardSocket.js'
@@ -122,6 +123,12 @@ try {
       console.error(
         'Cannot enforce unique user emails. Resolve duplicate user records before starting the server.'
       )
+    }
+    throw error
+  })
+  await invitationModel.ensureIndexes().catch((error) => {
+    if (error.code === 'PENDING_INVITATION_DUPLICATES' || error.code === 11000) {
+      console.error('Cannot enforce unique pending invitations. Resolve duplicate records before starting the server.')
     }
     throw error
   })

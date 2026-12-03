@@ -31,7 +31,7 @@ const createNewBoardInvitation = async (inviterId, { inviteeEmail, boardId }) =>
     )
   }
 
-  const { insertedId } = await invitationModel.createNewBoardInvitation({
+  const { invitation, created } = await invitationModel.createNewBoardInvitation({
     inviterId,
     inviteeId: invitee._id.toString(),
     type: INVITATION_TYPES.BOARD_INVITATION,
@@ -40,13 +40,18 @@ const createNewBoardInvitation = async (inviterId, { inviteeEmail, boardId }) =>
       status: BOARD_INVITATION_STATUS.PENDING
     }
   })
-  const invitation = await invitationModel.findOneById(insertedId)
+  const originalInviter = invitation.inviterId.equals(inviter._id)
+    ? inviter
+    : await userModel.findOneById(invitation.inviterId)
 
   return {
-    ...invitation,
-    inviter: pickUser(inviter),
-    invitee: pickUser(invitee),
-    board: { _id: board._id, title: board.title }
+    created,
+    invitation: {
+      ...invitation,
+      inviter: pickUser(originalInviter),
+      invitee: pickUser(invitee),
+      board: { _id: board._id, title: board.title }
+    }
   }
 }
 

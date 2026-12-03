@@ -6,10 +6,12 @@ import { emitBoardInvitation } from '#src/sockets/inviteUserToBoardSocket.js'
 // Tạo lời mời vào board và thông báo cho người nhận
 const createNewBoardInvitation = async (req, res) => {
   const userId = req.jwtDecoded._id
-  const invitation = await invitationService.createNewBoardInvitation(userId, req.body)
+  const { invitation, created } = await invitationService.createNewBoardInvitation(userId, req.body)
 
-  emitBoardInvitation(req.app.locals.io, invitation)
-  res.status(StatusCodes.CREATED).json(invitation)
+  if (created) {
+    emitBoardInvitation(req.app.locals.io, invitation)
+  }
+  res.status(created ? StatusCodes.CREATED : StatusCodes.OK).json(invitation)
 }
 
 // Lấy lời mời của người dùng

@@ -1,9 +1,11 @@
 import Joi from 'joi'
+import { StatusCodes } from 'http-status-codes'
 import { ObjectId } from 'mongodb'
 
 import { GET_DB } from '#src/config/mongodb.js'
 import { boardModel } from '#src/models/boardModel.js'
 import { userModel } from '#src/models/userModel.js'
+import ApiError from '#src/utils/ApiError.js'
 import { BOARD_INVITATION_STATUS, INVITATION_TYPES } from '#src/utils/constants.js'
 import { OBJECT_ID_RULE, OBJECT_ID_RULE_MESSAGE } from '#src/utils/validators.js'
 
@@ -41,6 +43,33 @@ const INVITATION_COLLECTION_SCHEMA = Joi.object({
 
 // Chỉ định ra những field mà không muốn cho phép cập nhật trong hàm update
 const INVALID_UPDATE_FIELDS = ['_id', 'inviteeId', 'inviterId', 'type', 'createdAt']
+const pendingBoardInvitation = {
+  type: INVITATION_TYPES.BOARD_INVITATION,
+  'boardInvitation.status': BOARD_INVITATION_STATUS.PENDING,
+  _destroy: false
+}
+const pendingInvitationKey = { inviteeId: 1, 'boardInvitation.boardId': 1 }
+
+const ensureIndexes = async () => {
+  const collection = GET_DB().collection(INVITATION_COLLECTION_NAME)
+  // Inventory legacy duplicates without rewriting or deleting invitation history.
+  const duplicates = await collection.aggregate([
+    { $match: pendingBoardInvitation },
+    { $group: { _id: { inviteeId: '$inviteeId', boardId: '$boardInvitation.boardId' }, count: { $sum: 1 } } },
+    { $match: { count: { $gt: 1 } } },
+    { $limit: 1 }
+  ]).toArray()
+  if (duplicates.length) {
+    throw new ApiError(StatusCodes.CONFLICT, 'Duplicate pending board invitations exist.', {
+      code: 'PENDING_INVITATION_DUPLICATES'
+    })
+  }
+  return collection.createIndex(pendingInvitationKey, {
+    name: 'unique_pending_board_invitation',
+    unique: true,
+    partialFilterExpression: pendingBoardInvitation
+  })
+}
 
 const validateBeforeCreate = async (data) => {
   return await INVITATION_COLLECTION_SCHEMA.validateAsync(data, {
@@ -51,24 +80,40 @@ const validateBeforeCreate = async (data) => {
 const createNewBoardInvitation = async (data) => {
   const validData = await validateBeforeCreate(data)
   // Biến đổi một số dữ liệu liên quan tới ObjectId chuẩn chỉnh
-  let newInvitationToAdd = {
+  const newInvitationToAdd = {
     ...validData,
     inviterId: new ObjectId(validData.inviterId),
-    inviteeId: new ObjectId(validData.inviteeId)
-  }
-  // Nếu tồn tại dữ liệu boardInvitation thì update cho cái board
-  if (validData.boardInvitation) {
-    newInvitationToAdd.boardInvitation = {
+    inviteeId: new ObjectId(validData.inviteeId),
+    boardInvitation: {
       ...validData.boardInvitation,
       boardId: new ObjectId(validData.boardInvitation.boardId)
     }
   }
+  const collection = GET_DB().collection(INVITATION_COLLECTION_NAME)
+  const filter = {
+    ...pendingBoardInvitation,
+    inviteeId: newInvitationToAdd.inviteeId,
+    'boardInvitation.boardId': newInvitationToAdd.boardInvitation.boardId
+  }
 
-  // Gọi insert vào db
-  const createdInvitation = await GET_DB()
-    .collection(INVITATION_COLLECTION_NAME)
-    .insertOne(newInvitationToAdd)
-  return createdInvitation
+  try {
+    const result = await collection.findOneAndUpdate(
+      filter,
+      { $setOnInsert: newInvitationToAdd },
+      { upsert: true, returnDocument: 'after', includeResultMetadata: true }
+    )
+    return { invitation: result.value, created: !result.lastErrorObject.updatedExisting }
+  } catch (error) {
+    if (error.code !== 11000) {
+      throw error
+    }
+    // The partial unique index can select a winner when two upserts race.
+    const invitation = await collection.findOne(filter)
+    if (!invitation) {
+      throw new ApiError(StatusCodes.CONFLICT, 'The invitation has changed. Please try again.')
+    }
+    return { invitation, created: false }
+  }
 }
 
 const findOneById = async (invitationId, session) => {
@@ -150,6 +195,7 @@ const findByUser = async (userId) => {
 export const invitationModel = {
   INVITATION_COLLECTION_NAME,
   INVITATION_COLLECTION_SCHEMA,
+  ensureIndexes,
   createNewBoardInvitation,
   findOneById,
   update,
