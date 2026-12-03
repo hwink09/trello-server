@@ -302,7 +302,7 @@ Login, registration, and resend have separate per-instance rate limits of 30, 10
 
 Verification links retain `/account/verification?token=…&email=…`. New tokens are hashed at rest, expire after 24 hours, and are consumed atomically on activation. Legacy inactive users whose records lack an expiration must request a new link. Existing active accounts can keep signing in.
 
-Resend replaces the old token after Gmail acknowledges the send and MongoDB records the result. The previous token can still verify the account during the send if it is valid. If Gmail accepts a resend but its response is lost, or the MongoDB update fails after acceptance, the new link may arrive while the previous token remains current. A user can request another link once eligible.
+Resend reserves the cooldown attempt and stores the candidate token hash and expiry in the same atomic write before calling Gmail. The previous valid link remains usable during delivery. A confirmed send promotes the latest candidate and retires older links. If delivery or promotion is uncertain, previously stored unexpired links are still eligible. The first successful verification consumes all links. Older servers do not read candidate hashes, so keep a compatible verifier available once the new resend flow has issued links.
 
 ---
 
@@ -310,19 +310,21 @@ Resend replaces the old token after Gmail acknowledges the send and MongoDB reco
 
 The application uses Socket.IO for real-time collaboration features.
 
-### Client-to-Server Events
+### Board invitations
 
-#### Invite User to Board
+Create an invitation through `POST /v1/invitations/board` with `{ "inviteeEmail": "user@example.com", "boardId": "<id>" }`. The first request returns `201` with the invitation and sends the existing Socket.IO notification to the authenticated recipient. A repeated request for the same pending board/recipient returns that same invitation with `200` and does not send another event. Accepted, rejected and soft-deleted invitations are outside the pending constraint.
+
+Before rollout, inventory pending duplicates using a read-only account in the target database:
 
 ```javascript
-socket.emit("FE_USER_INVITED_TO_BOARD", {
-  invitation: {
-    inviteeEmail: "user@example.com",
-    boardId: "board-id",
-    // ... other invitation data
-  },
-});
+db.invitations.aggregate([
+  { $match: { type: "BOARD_INVITATION", "boardInvitation.status": "PENDING", _destroy: false } },
+  { $group: { _id: { boardId: "$boardInvitation.boardId", inviteeId: "$inviteeId" }, count: { $sum: 1 } } },
+  { $match: { count: { $gt: 1 } } }
+]);
 ```
+
+If duplicates exist, agree which invitation remains pending and reconcile the rest with an authorized operator while preserving history. Startup repeats the read-only check and refuses to serve if it cannot enforce the partial unique index `unique_pending_board_invitation`. It does not modify duplicate records. Verify the writer and index together in staging and avoid running the old insert-only writer alongside the new writer once the constraint is active.
 
 ### Server-to-Client Events
 
@@ -372,7 +374,8 @@ The API supports file uploads for:
 
 - **Storage**: Cloudinary cloud storage
 - **Middleware**: Multer for multipart/form-data handling
-- **Supported Formats**: Images (JPEG, PNG, GIF, etc.)
+- **Supported formats** — JPEG and PNG, up to 10 MiB per file. The API checks declared type and buffered image structure. The Cloudinary upload is restricted to image assets in those formats.
+- **Validation responses** — `413` for a file over the size limit and `422` for invalid image content, mismatched types or malformed multipart fields. Card board access is checked before a cover is buffered. A failed provider upload leaves the stored image URL unchanged.
 - **Field Names**:
   - `avatar` for user profile pictures
   - `cardCover` for card cover images
