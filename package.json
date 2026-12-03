@@ -15,8 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src --max-warnings 0",
-    "lint:fix": "eslint src --fix",
+    "lint": "eslint src tests vitest.config.js --max-warnings 0",
+    "lint:fix": "eslint src tests vitest.config.js --fix",
     "dev": "cross-env BUILD_MODE=dev node --watch src/server.js",
     "start": "cross-env NODE_ENV=production BUILD_MODE=production node src/server.js"
   },

@@ -1,11 +1,11 @@
 import { MongoClient, ObjectId } from 'mongodb'
 import { expect, test, vi } from 'vitest'
 
-import { CONNECT_DB } from './config/mongodb.js'
-import { userModel } from './models/userModel.js'
-import { invitationModel } from './models/invitationModel.js'
-import { invitationController } from './controllers/invitationController.js'
-import { boardService } from './services/boardService.js'
+import { CONNECT_DB } from '#src/config/mongodb.js'
+import { userModel } from '#src/models/userModel.js'
+import { invitationModel } from '#src/models/invitationModel.js'
+import { invitationController } from '#src/controllers/invitationController.js'
+import { boardService } from '#src/services/boardService.js'
 const userId = new ObjectId()
 const inviteeId = new ObjectId()
 const boardId = new ObjectId()

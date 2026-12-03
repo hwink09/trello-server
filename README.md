@@ -135,7 +135,7 @@ npm run test:watch
 npm run test:coverage
 ```
 
-Vitest runs the API suites in Node with fixture environment values and MongoDB, Gmail, and Cloudinary doubles. Coverage uses V8 and writes reports to `coverage/`. Run the tests from this repository after installing its development dependencies.
+Vitest discovers `*.test.js` only under `tests/`. Standalone password validation lives in `tests/unit/`. The authentication, upload, pending-invitation and verification-delivery suites live in `tests/integration/` and use isolated fixture settings and provider doubles. Tests use the existing `#src/` imports. V8 coverage is written to `coverage/`. Run the tests from this repository after installing its development dependencies.
 
 ---
 

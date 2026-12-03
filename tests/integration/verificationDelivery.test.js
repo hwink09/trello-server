@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto'
 import { MongoClient, ObjectId } from 'mongodb'
 import { expect, test, vi } from 'vitest'
 
-import { CONNECT_DB } from './config/mongodb.js'
-import { userModel } from './models/userModel.js'
-import { userService } from './services/userService.js'
-import { sendMailProvider } from './providers/SendMailProvider.js'
+import { CONNECT_DB } from '#src/config/mongodb.js'
+import { userModel } from '#src/models/userModel.js'
+import { userService } from '#src/services/userService.js'
+import { sendMailProvider } from '#src/providers/SendMailProvider.js'
 
 const userId = new ObjectId()
 const email = 'fixture@example.test'

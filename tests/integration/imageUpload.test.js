@@ -3,12 +3,12 @@ import { ObjectId } from 'mongodb'
 import cloudinary from 'cloudinary'
 import { expect, test, vi } from 'vitest'
 
-import { boardService } from './services/boardService.js'
-import { cardRoute } from './routes/v1/cardRoute.js'
-import { userRoute } from './routes/v1/userRoute.js'
-import { cardModel } from './models/cardModel.js'
-import { cardService } from './services/cardService.js'
-import { CloudinaryProvider } from './providers/CloudinaryProvider.js'
+import { boardService } from '#src/services/boardService.js'
+import { cardRoute } from '#src/routes/v1/cardRoute.js'
+import { userRoute } from '#src/routes/v1/userRoute.js'
+import { cardModel } from '#src/models/cardModel.js'
+import { cardService } from '#src/services/cardService.js'
+import { CloudinaryProvider } from '#src/providers/CloudinaryProvider.js'
 
 const userId = new ObjectId()
 const boardId = new ObjectId()
