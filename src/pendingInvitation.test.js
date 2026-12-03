@@ -1,60 +1,54 @@
-import assert from 'node:assert/strict'
 import { MongoClient, ObjectId } from 'mongodb'
-import { test } from 'node:test'
+import { expect, test, vi } from 'vitest'
 
-process.env.DOTENV_CONFIG_PATH = 'phase-062-test-env-does-not-exist'
-process.env.MONGODB_URI = 'mongodb://127.0.0.1:1'
-process.env.BUILD_MODE = 'dev'
-process.env.WEBSITE_DOMAIN_DEV = 'http://localhost:5173'
-
-const { CONNECT_DB } = await import('./config/mongodb.js')
-const { userModel } = await import('./models/userModel.js')
-const { invitationModel } = await import('./models/invitationModel.js')
-const { invitationController } = await import('./controllers/invitationController.js')
-const { boardService } = await import('./services/boardService.js')
+import { CONNECT_DB } from './config/mongodb.js'
+import { userModel } from './models/userModel.js'
+import { invitationModel } from './models/invitationModel.js'
+import { invitationController } from './controllers/invitationController.js'
+import { boardService } from './services/boardService.js'
 const userId = new ObjectId()
 const inviteeId = new ObjectId()
 const boardId = new ObjectId()
 const email = 'fixture@example.test'
-const useCollection = async (t, collection) => {
-  t.mock.method(MongoClient.prototype, 'connect', async () => {})
-  t.mock.method(MongoClient.prototype, 'db', () => ({ collection: () => collection }))
+const useCollection = async (collection) => {
+  vi.spyOn(MongoClient.prototype, 'connect').mockImplementation(async () => {})
+  vi.spyOn(MongoClient.prototype, 'db').mockImplementation(() => ({ collection: () => collection }))
   await CONNECT_DB()
 }
 
-test('pending invitation index preflight leaves existing duplicate data untouched', async (t) => {
+test('pending invitation index preflight leaves existing duplicate data untouched', async () => {
   let hasDuplicates = true
   let preflightFilter
   const indexes = []
-  await useCollection(t, {
+  await useCollection({
     aggregate: pipeline => {
       preflightFilter = pipeline[0].$match
       return { toArray: async () => hasDuplicates ? [{ count: 2 }] : [] }
     },
     createIndex: async (keys, options) => indexes.push({ keys, options })
   })
-  await assert.rejects(async () => invitationModel.ensureIndexes?.(), { code: 'PENDING_INVITATION_DUPLICATES' })
-  assert.deepEqual(indexes, [])
+  await expect((async () => invitationModel.ensureIndexes?.())()).rejects.toMatchObject({ code: 'PENDING_INVITATION_DUPLICATES' })
+  expect(indexes).toEqual([])
   hasDuplicates = false
   await invitationModel.ensureIndexes()
-  assert.equal(indexes[0].options.unique, true)
-  assert.deepEqual(indexes[0].keys, { inviteeId: 1, 'boardInvitation.boardId': 1 })
-  assert.deepEqual(indexes[0].options.partialFilterExpression, {
+  expect(indexes[0].options.unique).toBe(true)
+  expect(indexes[0].keys).toEqual({ inviteeId: 1, 'boardInvitation.boardId': 1 })
+  expect(indexes[0].options.partialFilterExpression).toEqual({
     type: 'BOARD_INVITATION', 'boardInvitation.status': 'PENDING', _destroy: false
   })
-  assert.deepEqual(preflightFilter, indexes[0].options.partialFilterExpression)
+  expect(preflightFilter).toEqual(indexes[0].options.partialFilterExpression)
 })
 
-test('concurrent invitation attempts return the same ID and emit only the new invitation', async (t) => {
+test('concurrent invitation attempts return the same ID and emit only the new invitation', async () => {
   const records = []
   const id = new ObjectId()
   const invitee = { _id: inviteeId, isActive: true, email }
-  t.mock.method(userModel, 'findOneById', async () => ({ _id: userId, isActive: true }))
-  t.mock.method(userModel, 'findOneByEmail', async () => invitee)
-  t.mock.method(boardService, 'requireBoardAccess', async () => ({
+  vi.spyOn(userModel, 'findOneById').mockImplementation(async () => ({ _id: userId, isActive: true }))
+  vi.spyOn(userModel, 'findOneByEmail').mockImplementation(async () => invitee)
+  vi.spyOn(boardService, 'requireBoardAccess').mockImplementation(async () => ({
     _id: boardId, title: 'Fixture board', ownerIds: [userId], memberIds: []
   }))
-  await useCollection(t, {
+  await useCollection({
     insertOne: async data => {
       const _id = new ObjectId()
       records.push({ ...data, _id })
@@ -62,12 +56,12 @@ test('concurrent invitation attempts return the same ID and emit only the new in
     },
     findOne: async query => records.find(record => !query._id || record._id.equals(query._id)),
     findOneAndUpdate: async (query, update, options) => {
-      assert.deepEqual(query, {
+      expect(query).toEqual({
         inviteeId, 'boardInvitation.boardId': boardId,
         type: 'BOARD_INVITATION', 'boardInvitation.status': 'PENDING', _destroy: false
       })
-      assert.equal(options.upsert, true)
-      assert.equal(options.includeResultMetadata, true)
+      expect(options.upsert).toBe(true)
+      expect(options.includeResultMetadata).toBe(true)
       if (records.length) {
         throw Object.assign(new Error('Concurrent unique index conflict'), { code: 11000 })
       }
@@ -91,8 +85,8 @@ test('concurrent invitation attempts return the same ID and emit only the new in
     return result
   }
   const results = await Promise.all([send(), send()])
-  assert.deepEqual(results.map(result => result.code).sort(), [200, 201])
-  assert.deepEqual(results.map(result => result.id), [id, id])
-  assert.deepEqual(emitted, [id])
-  assert.equal(records.length, 1)
+  expect(results.map(result => result.code).sort()).toEqual([200, 201])
+  expect(results.map(result => result.id)).toEqual([id, id])
+  expect(emitted).toEqual([id])
+  expect(records.length).toBe(1)
 })

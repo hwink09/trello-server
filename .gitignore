@@ -6,7 +6,9 @@
 .pnp.js
 
 # testing
-/coverage
+/coverage/
+/.vitest-attachments/
+.env.vitest.local
 
 # production
 /build

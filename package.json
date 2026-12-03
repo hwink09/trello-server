@@ -12,6 +12,9 @@
     "#src/*": "./src/*"
   },
   "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "lint": "eslint src --max-warnings 0",
     "lint:fix": "eslint src --fix",
     "dev": "cross-env BUILD_MODE=dev node --watch src/server.js",
@@ -38,7 +41,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10.16.0",
-    "globals": "^17.14.0"
+    "globals": "^17.14.0",
+    "vitest": "5.1.2"
   }
 }

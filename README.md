@@ -14,6 +14,7 @@ A robust and scalable RESTful API for a Trello-like task management application,
 - [Features](#-features)
 - [Tech Stack](#-tech-stack)
 - [Getting Started](#getting-started)
+- [Testing](#testing)
 - [Project Structure](#-project-structure)
 - [Environment Variables](#-environment-variables)
 - [Real-time Events](#-real-time-events)
@@ -125,6 +126,16 @@ npm run lint
 Development runs with `BUILD_MODE=dev` and uses `LOCAL_DEV_APP_HOST` and `LOCAL_DEV_APP_PORT`. The status endpoint is `GET /v1/status`.
 
 For production, set `PORT` and the service environment variables in your hosting platform. Install with `npm ci --omit=dev` and start with `npm start`. The start script sets `BUILD_MODE=production` and runs `src/server.js` directly.
+
+## Testing
+
+```sh
+npm test
+npm run test:watch
+npm run test:coverage
+```
+
+Vitest runs the API suites in Node with fixture environment values and MongoDB, Gmail, and Cloudinary doubles. Coverage uses V8 and writes reports to `coverage/`. Run the tests from this repository after installing its development dependencies.
 
 ---
 

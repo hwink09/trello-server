@@ -1,28 +1,22 @@
-import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { MongoClient, ObjectId } from 'mongodb'
-import { test } from 'node:test'
+import { expect, test, vi } from 'vitest'
 
-process.env.DOTENV_CONFIG_PATH = 'phase-062-test-env-does-not-exist'
-process.env.MONGODB_URI = 'mongodb://127.0.0.1:1'
-process.env.BUILD_MODE = 'dev'
-process.env.WEBSITE_DOMAIN_DEV = 'http://localhost:5173'
-
-const { CONNECT_DB } = await import('./config/mongodb.js')
-const { userModel } = await import('./models/userModel.js')
-const { userService } = await import('./services/userService.js')
-const { sendMailProvider } = await import('./providers/SendMailProvider.js')
+import { CONNECT_DB } from './config/mongodb.js'
+import { userModel } from './models/userModel.js'
+import { userService } from './services/userService.js'
+import { sendMailProvider } from './providers/SendMailProvider.js'
 
 const userId = new ObjectId()
 const email = 'fixture@example.test'
 const digest = value => createHash('sha256').update(value).digest('hex')
-const useCollection = async (t, collection) => {
-  t.mock.method(MongoClient.prototype, 'connect', async () => {})
-  t.mock.method(MongoClient.prototype, 'db', () => ({ collection: () => collection }))
+const useCollection = async (collection) => {
+  vi.spyOn(MongoClient.prototype, 'connect').mockImplementation(async () => {})
+  vi.spyOn(MongoClient.prototype, 'db').mockImplementation(() => ({ collection: () => collection }))
   await CONNECT_DB()
 }
 
-test('uncertain resend delivery leaves both the stored candidate and the prior link usable', async (t) => {
+test('uncertain resend delivery leaves both the stored candidate and the prior link usable', async () => {
   const originalHash = digest('original-fixture-token')
   let stored = { verifyToken: originalHash }
   let filter
@@ -34,7 +28,7 @@ test('uncertain resend delivery leaves both the stored candidate and the prior l
     }
     return { _id: userId, email, isActive: true }
   }
-  await useCollection(t, {
+  await useCollection({
     findOneAndUpdate(query, update) {
       if (update.$push) {
         filter = query
@@ -59,8 +53,8 @@ test('uncertain resend delivery leaves both the stored candidate and the prior l
     findOne: () => ({ isActive: stored.isActive })
   })
   const deliveryAttempts = []
-  t.mock.method(console, 'error', () => {})
-  t.mock.method(sendMailProvider, 'sendMail', async (_address, _subject, html) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(sendMailProvider, 'sendMail').mockImplementation(async (_address, _subject, html) => {
     const token = /[?&]token=([a-f\d-]+)/.exec(html)?.[1]
     deliveryAttempts.push({ token, stored })
     throw new Error('Provider outcome unknown')
@@ -69,31 +63,31 @@ test('uncertain resend delivery leaves both the stored candidate and the prior l
   await userService.resendVerificationEmail({ email })
   await userService.resendVerificationEmail({ email })
   const [first, second] = deliveryAttempts
-  assert.ok(first.token && second.token)
-  assert.deepEqual(first.stored.verificationResendTokens.map(item => item.hash), [digest(first.token)])
-  assert.deepEqual(second.stored.verificationResendTokens.map(item => item.hash), [digest(first.token), digest(second.token)])
-  assert.equal(second.stored.verifyToken, originalHash)
-  assert.ok(filter.verificationResendAttempts.$not.$gt instanceof Date)
-  assert.equal(await userService.verifyAccount({ email, token: first.token }).then(user => user.isActive), true)
-  assert.ok(activationQuery[0].verifyTokenExpiresAt.$gt instanceof Date)
-  assert.ok(activationQuery[1].verificationResendTokens.$elemMatch.expiresAt.$gt instanceof Date)
-  assert.equal(stored.verifyToken, undefined)
-  assert.equal(stored.verificationResendTokens, undefined)
-  await assert.rejects(userService.verifyAccount({ email, token: 'original-fixture-token' }), { statusCode: 406 })
+  expect(first.token && second.token).toBeTruthy()
+  expect(first.stored.verificationResendTokens.map(item => item.hash)).toEqual([digest(first.token)])
+  expect(second.stored.verificationResendTokens.map(item => item.hash)).toEqual([digest(first.token), digest(second.token)])
+  expect(second.stored.verifyToken).toBe(originalHash)
+  expect(filter.verificationResendAttempts.$not.$gt instanceof Date).toBeTruthy()
+  expect(await userService.verifyAccount({ email, token: first.token }).then(user => user.isActive)).toBe(true)
+  expect(activationQuery[0].verifyTokenExpiresAt.$gt instanceof Date).toBeTruthy()
+  expect(activationQuery[1].verificationResendTokens.$elemMatch.expiresAt.$gt instanceof Date).toBeTruthy()
+  expect(stored.verifyToken).toBe(undefined)
+  expect(stored.verificationResendTokens).toBe(undefined)
+  await expect(userService.verifyAccount({ email, token: 'original-fixture-token' })).rejects.toMatchObject({ statusCode: 406 })
 })
 
-test('a resend reservation failure stops email delivery', async (t) => {
-  t.mock.method(userModel, 'reserveVerificationResend', async () => null)
-  const provider = t.mock.method(sendMailProvider, 'sendMail', async () => {})
+test('a resend reservation failure stops email delivery', async () => {
+  vi.spyOn(userModel, 'reserveVerificationResend').mockImplementation(async () => null)
+  const provider = vi.spyOn(sendMailProvider, 'sendMail').mockImplementation(async () => {})
   await userService.resendVerificationEmail({ email })
-  assert.equal(provider.mock.callCount(), 0)
+  expect(provider.mock.calls.length).toBe(0)
 })
 
-test('successful delivery retains the stored candidate if token promotion fails', async (t) => {
+test('successful delivery retains the stored candidate if token promotion fails', async () => {
   let candidate
   let reservationTime
   let attemptedPromotion
-  await useCollection(t, {
+  await useCollection({
     findOneAndUpdate(filter, update) {
       if (update.$push) {
         reservationTime = update.$push.verificationResendAttempts.$each[0]
@@ -111,12 +105,12 @@ test('successful delivery retains the stored candidate if token promotion fails'
     }
   })
   let delivered
-  t.mock.method(console, 'error', () => {})
-  t.mock.method(sendMailProvider, 'sendMail', async (_address, _subject, html) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(sendMailProvider, 'sendMail').mockImplementation(async (_address, _subject, html) => {
     delivered = /[?&]token=([a-f\d-]+)/.exec(html)?.[1]
   })
   await userService.resendVerificationEmail({ email })
-  assert.equal(attemptedPromotion.filter.$expr.$eq[1], reservationTime)
-  assert.equal(attemptedPromotion.update.$set.verifyToken, digest(delivered))
-  assert.equal((await userService.verifyAccount({ email, token: delivered })).isActive, true)
+  expect(attemptedPromotion.filter.$expr.$eq[1]).toBe(reservationTime)
+  expect(attemptedPromotion.update.$set.verifyToken).toBe(digest(delivered))
+  expect((await userService.verifyAccount({ email, token: delivered })).isActive).toBe(true)
 })

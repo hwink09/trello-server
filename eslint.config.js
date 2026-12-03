@@ -2,7 +2,7 @@ import js from '@eslint/js'
 import globals from 'globals'
 
 export default [
-  { ignores: ['build/', 'coverage/'] },
+  { ignores: ['build/', 'coverage/', '.vitest-attachments/'] },
   js.configs.recommended,
   {
     languageOptions: {
