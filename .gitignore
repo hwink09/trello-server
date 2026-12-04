@@ -8,16 +8,14 @@
 # testing
 /coverage/
 /.vitest-attachments/
-.env.vitest.local
 
 # production
 /build
 
 # misc
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
 npm-debug.log*
+
+# Local environment files
 .env
+.env.*
+!.env.example
